@@ -330,6 +330,10 @@ html.rv-on .rv.in{opacity:1;transform:none}
 #studio .mtab{color:#71717A}
 #studio[data-pane=edit] [data-go=edit],#studio[data-pane=view] [data-go=view]{color:#FAFAFA;font-weight:600}
 
+div.blk{cursor:default}
+#studio .ic:disabled{opacity:.3;cursor:default}
+#studio .ic:disabled:hover{background:transparent}
+
 /* Mouvement réduit */
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}

@@ -32,7 +32,7 @@ const THEMES = {
 const KINDS = {
   linkedin: ['LinkedIn', 'linkedin'], x: ['X', 'twitter'], instagram: ['Instagram', 'instagram'], github: ['GitHub', 'github'],
   tiktok: ['TikTok', 'music-2'], youtube: ['YouTube', 'youtube'], behance: ['Behance', 'palette'], portfolio: ['Portfolio', 'globe'],
-  pay: ['Paiement Wave / Orange Money', 'wallet'], feat: ['Projet phare', 'star']
+  pay: ['Paiement Wave / Orange Money', 'wallet'], feat: ['Projet phare', 'star'], exp: ['Expérience', 'briefcase']
 };
 const CITIES = ['Dakar', 'Thiès', 'Saint-Louis', 'Touba', 'Abidjan', 'Bamako', 'Lomé', 'Cotonou', 'Douala', 'Casablanca', 'Paris', 'Bruxelles', 'Montréal'];
 const AVAIL = ['', 'Disponible pour mission', 'Ouvert aux opportunités', 'En rendez-vous'];
@@ -46,6 +46,7 @@ const demo = () => ({
   layout: 'bento', theme: 'sand', accent: '#B45309',
   blocks: [
     { k: 'feat', a: 'Refonte de l\'application Teranga Pay', b: 'https://atelier-teranga.com/projets', c: 'Étude de cas, 2026' },
+    { k: 'exp', a: 'Lead Product Designer', b: '', c: 'Atelier Teranga · 2023 - présent' },
     { k: 'linkedin', a: 'LinkedIn', b: 'https://linkedin.com/in/moussadiallo', c: '' },
     { k: 'instagram', a: 'Instagram', b: 'https://instagram.com/moussadiallo', c: '' },
     { k: 'behance', a: 'Behance', b: 'https://behance.net/moussadiallo', c: '' },
@@ -77,7 +78,7 @@ const save = () => { S.saved = true; try { localStorage.setItem(LS, JSON.stringi
 
 /* ---------- Lien partageable : format compact ---------- */
 // Clés d'une lettre, valeurs vides et valeurs par défaut supprimées, aucune image Base64.
-const K2C = { linkedin: 'li', x: 'x', instagram: 'ig', github: 'gh', tiktok: 'tk', youtube: 'yt', behance: 'be', portfolio: 'pf', pay: 'py', feat: 'ft' };
+const K2C = { linkedin: 'li', x: 'x', instagram: 'ig', github: 'gh', tiktok: 'tk', youtube: 'yt', behance: 'be', portfolio: 'pf', pay: 'py', feat: 'ft', exp: 'ex' };
 const C2K = Object.fromEntries(Object.entries(K2C).map(([k, v]) => [v, k]));
 const noProto = s => String(s || '').replace(/^https:\/\//i, '');
 function pack(c) {
@@ -175,6 +176,7 @@ function kard(c, mode) {
     const [n, i] = KINDS[b.k], h = url(b.b), lk = h ? `href="${esc(h)}" target="_blank" rel="noopener"` : '';
     if (b.k === 'pay') return `<button class="blk wide pay" data-act="copy" data-v="${esc(b.b)}"><span class="pt"><b>${esc(b.a || 'Wave')}</b><i data-lucide="${i}"></i></span><span class="pc"></span><span class="pn mono tn">${esc(b.b || 'Numéro à renseigner')}</span><span class="pb"><small>Toucher pour copier</small><i data-lucide="copy" class="ml"></i></span></button>`;
     if (b.k === 'feat') return `<a class="blk wide" ${lk}><i data-lucide="${i}"></i><span><small>Projet phare</small><b>${esc(b.a || 'Titre du projet')}</b><small>${esc(b.c)}</small></span><i data-lucide="arrow-up-right" class="ml"></i></a>`;
+    if (b.k === 'exp') { const t = h ? 'a' : 'div'; return `<${t} class="blk wide" ${lk}><i data-lucide="${i}"></i><span><small>Expérience</small><b>${esc(b.a || 'Poste')}</b><small>${esc(b.c)}</small></span>${h ? '<i data-lucide="arrow-up-right" class="ml"></i>' : ''}</${t}>`; }
     return `<a class="blk" ${lk}><i data-lucide="${i}"></i><span>${esc(b.a || n)}</span></a>`;
   };
   return `<div class="kard th-${c.theme}" style="--ac:${a};--on:${onC(a)}"><div class="in">
@@ -279,10 +281,10 @@ async function drawKit() {
 const F = (l, f, o = {}) => `<label class="lbl">${l}</label>` + (o.ta
   ? `<textarea class="fld" rows="3" data-f="${f}" maxlength="${o.m || 200}">${esc(C()[f])}</textarea>`
   : `<input class="fld" data-f="${f}" value="${esc(C()[f])}" ${o.ph ? `placeholder="${o.ph}"` : ''} ${o.l ? `list="${o.l}"` : ''} ${o.t ? `type="${o.t}"` : ''}>`);
-const brow = (b, i) => `<div class="brow"><div class="flex items-center gap-2"><i data-lucide="${KINDS[b.k][1]}"></i><b class="text-sm flex-1">${KINDS[b.k][0]}</b><button class="ic" data-del="${i}" aria-label="Supprimer le bloc"><i data-lucide="trash-2"></i></button></div>
-<input class="fld" data-b="${i}" data-k="a" value="${esc(b.a)}" placeholder="${b.k === 'feat' ? 'Titre' : b.k === 'pay' ? 'Wave ou Orange Money' : 'Libellé'}">
-<input class="fld" data-b="${i}" data-k="b" value="${esc(b.b)}" placeholder="${b.k === 'pay' ? 'Numéro marchand ou téléphone' : 'https://'}">
-${b.k === 'feat' ? `<input class="fld" data-b="${i}" data-k="c" value="${esc(b.c)}" placeholder="Sous-titre">` : ''}</div>`;
+const brow = (b, i, all) => `<div class="brow"><div class="flex items-center gap-1"><i data-lucide="${KINDS[b.k][1]}"></i><b class="text-sm flex-1" style="margin-left:6px">${KINDS[b.k][0]}</b><button class="ic" data-mv="${i}:-1" aria-label="Monter le bloc" ${i === 0 ? 'disabled' : ''}><i data-lucide="chevron-up"></i></button><button class="ic" data-mv="${i}:1" aria-label="Descendre le bloc" ${i === all.length - 1 ? 'disabled' : ''}><i data-lucide="chevron-down"></i></button><button class="ic" data-del="${i}" aria-label="Supprimer le bloc"><i data-lucide="trash-2"></i></button></div>
+<input class="fld" data-b="${i}" data-k="a" value="${esc(b.a)}" placeholder="${b.k === 'feat' ? 'Titre du projet' : b.k === 'exp' ? 'Poste occupé' : b.k === 'pay' ? 'Wave ou Orange Money' : 'Libellé'}">
+<input class="fld" data-b="${i}" data-k="b" value="${esc(b.b)}" placeholder="${b.k === 'pay' ? 'Numéro marchand ou téléphone' : b.k === 'exp' ? 'Lien (facultatif)' : 'https://'}">
+${b.k === 'feat' || b.k === 'exp' ? `<input class="fld" data-b="${i}" data-k="c" value="${esc(b.c)}" placeholder="${b.k === 'exp' ? 'Entreprise · 2022 - 2025' : 'Sous-titre'}">` : ''}</div>`;
 const opts = (arr, v) => arr.map(([k, l]) => `<option value="${k}" ${v === k ? 'selected' : ''}>${l}</option>`).join('');
 const TITLES = { id: ['01', 'Identité et contact', 'Ce que vos contacts voient en premier.'], bl: ['02', 'Liens et blocs', 'Réseaux, projet phare et paiement.'], ds: ['03', 'Design et thème', 'Le style de votre carte.'], qr: ['04', 'QR Code et kit pro', 'Des exports prêts à partager.'] };
 const head = t => `<div class="pn-head"><p class="mono">${TITLES[t][0]} / ${TITLES[t][1]}</p><h2>${TITLES[t][2]}</h2></div>`;
@@ -298,9 +300,10 @@ ${F('Ville', 'city', { l: 'cities' })}${F('Courte bio', 'bio', { ta: 1, m: 240 }
 <label class="lbl">Disponibilité</label><select class="fld" data-f="avail">${opts(AVAIL.map(v => [v, v || 'Aucun badge']), c.avail)}</select>`)}
 ${grp('Contact', `${F('Téléphone', 'phone', { t: 'tel' })}${F('E-mail', 'email', { t: 'email' })}${F('Site web', 'site')}
 ${F('Numéro WhatsApp (avec indicatif)', 'wa', { ph: '+221…' })}${F('Message d\'accroche WhatsApp', 'waMsg', { ta: 1 })}${F('Lieu pour Google Maps', 'maps', { ph: 'Par défaut : entreprise et ville' })}`)}`; },
-  bl: () => `${grp('Disposition', `<div>${[['list', 'list', 'Liste épurée'], ['bento', 'layout-grid', 'Grille Bento']].map(([k, i, l]) => `<button class="chip ${C().layout === k ? 'sel' : ''}" data-lay="${k}"><i data-lucide="${i}"></i>${l}</button>`).join('')}</div>`)}
-${grp('Blocs', C().blocks.map(brow).join('') || '<p class="hint" style="margin:0">Aucun bloc pour le moment.</p>')}
-${grp('Ajouter un bloc', `<div>${Object.entries(KINDS).map(([k, [n, i]]) => `<button class="chip" data-add="${k}"><i data-lucide="${i}"></i>${n}</button>`).join('')}</div>`)}`,
+  bl: () => { const chip = ([k, [n, i]]) => `<button class="chip" data-add="${k}"><i data-lucide="${i}"></i>${n}</button>`, E = Object.entries(KINDS), mk = t => E.filter(([k]) => (k === 'feat' || k === 'exp') === t).map(chip).join('');
+    return `${grp('Disposition', `<div>${[['list', 'list', 'Liste épurée'], ['bento', 'layout-grid', 'Grille Bento']].map(([k, i, l]) => `<button class="chip ${C().layout === k ? 'sel' : ''}" data-lay="${k}"><i data-lucide="${i}"></i>${l}</button>`).join('')}</div>`)}
+${grp('Blocs (' + C().blocks.length + '/24)', C().blocks.map(brow).join('') || '<p class="hint" style="margin:0">Aucun bloc pour le moment.</p>')}
+${grp('Ajouter', `<label class="lbl" style="margin-top:6px">Projets et expériences : ajoutez-en autant que vous voulez</label><div>${mk(true)}</div><label class="lbl">Réseaux, portfolio et paiement</label><div>${mk(false)}</div><p class="hint">Utilisez les flèches d'un bloc pour changer son ordre sur la carte.</p>`)}`; },
   ds: () => `${grp('Thème', `<div class="grid grid-cols-2 gap-2">${Object.entries(THEMES).map(([k, [n, ac, sw]]) => `<button class="thm ${C().theme === k ? 'sel' : ''}" data-theme="${k}"><span class="sw" style="--d:${sw};--a:${ac}"></span><span>${n}</span></button>`).join('')}</div>`)}
 ${grp('Couleur d\'accent', `<div class="flex items-center gap-3"><input type="color" class="clr" data-f="accent" value="${hex(C().accent)}"><p class="hint" style="margin:0">Boutons, icônes, carte de paiement et QR Code.</p></div>`)}`,
   qr: () => `${grp('QR Code', `<div class="flex gap-4 items-center"><canvas id="cq" class="cv" style="width:130px"></canvas><div class="grid gap-2"><button class="btn" data-act="dlqr"><i data-lucide="download"></i>PNG</button><button class="btn" data-act="dlsvg"><i data-lucide="download"></i>SVG</button></div></div>`)}
@@ -378,7 +381,7 @@ const ACT = {
   sig: t => navigator.clipboard.writeText(sig(C())).then(() => { toast('Signature HTML copiée'); tick(t); }, () => toast('Copie impossible'))
 };
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-act],[data-tab],[data-theme],[data-add],[data-del],[data-lay],[data-go]'); if (!t) return;
+  const t = e.target.closest('[data-act],[data-tab],[data-theme],[data-add],[data-del],[data-lay],[data-go],[data-mv]'); if (!t) return;
   const d = t.dataset, c = S.cards.length && C();
   if (d.act) { if (t.tagName === 'A') e.preventDefault(); Promise.resolve().then(() => ACT[d.act](t)).catch(() => toast('Action impossible, veuillez réessayer')); }
   else if (d.go) $('#studio').dataset.pane = d.go;
@@ -386,6 +389,7 @@ document.addEventListener('click', e => {
   else if (d.theme) { c.theme = d.theme; c.accent = THEMES[d.theme][1]; upd(); renderEd(); }
   else if (d.lay) { flip(() => { c.layout = d.lay; upd(); }); renderEd(); }
   else if (d.add) { if (c.blocks.length >= 24) return toast('24 blocs maximum'); c.blocks.push({ k: d.add, a: KINDS[d.add][0].split(' ')[0] === 'Paiement' ? 'Wave' : '', b: '', c: '' }); upd(); renderEd(); }
+  else if (d.mv !== undefined) { const [i, dr] = d.mv.split(':').map(Number), j = i + dr; if (j >= 0 && j < c.blocks.length) { flip(() => { [c.blocks[i], c.blocks[j]] = [c.blocks[j], c.blocks[i]]; upd(); }); renderEd(); } }
   else if (d.del !== undefined) { c.blocks.splice(+d.del, 1); upd(); renderEd(); }
 });
 document.addEventListener('input', e => {

@@ -114,7 +114,24 @@ function unpack(o) {
 }
 const shareURL = (c = C()) => location.origin + location.pathname + '#k=' + LZString.compressToEncodedURIComponent(JSON.stringify(pack(c)));
 let SH = null;                                                  // lien raccourci : { long, short }
-const shareCur = () => { const l = shareURL(); return SH && SH.long === l ? SH.short : l; };
+// Lien à diffuser : version courte si elle existe pour la carte telle qu'elle est maintenant
+const shareFor = c => { const l = shareURL(c); return SH && SH.long === l ? SH.short : l; };
+const shareCur = () => shareFor(C());
+// Raccourcissement automatique (is.gd). Renvoie le lien court, ou null si impossible (hors ligne, service indisponible).
+let shortBusy = null;
+function shorten() {
+  const l = shareURL();
+  if (SH && SH.long === l) return Promise.resolve(SH.short);
+  if (navigator.onLine === false) return Promise.resolve(null);
+  if (shortBusy && shortBusy.l === l) return shortBusy.p;
+  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 7000);
+  const p = fetch('https://is.gd/create.php?format=json&url=' + encodeURIComponent(l), { signal: ctl.signal })
+    .then(r => r.json())
+    .then(j => { if (!j || !j.shorturl) throw new Error('is.gd'); SH = { long: l, short: j.shorturl }; updShare(); return j.shorturl; })
+    .catch(() => null)
+    .finally(() => { clearTimeout(to); shortBusy = null; });
+  shortBusy = { l, p }; return p;
+}
 
 /* ---------- Interface : toast, modale ---------- */
 const EZ = 'cubic-bezier(0.22, 1, 0.36, 1)', RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -201,11 +218,11 @@ const T = (x, s, X, Y, f, col, al = 1, w, a = 'center') => { x.font = f; x.fillS
 function qrPng(c) {
   const cv = document.createElement('canvas'), x = cv.getContext('2d'); cv.width = 1000; cv.height = 1120;
   x.fillStyle = '#fff'; x.fillRect(0, 0, 1000, 1120); rr(x, 24, 24, 952, 1072, 48); x.strokeStyle = '#E4E4E7'; x.lineWidth = 3; x.stroke();
-  x.imageSmoothingEnabled = false; x.drawImage(qrCv(shareURL(c), 800, qc(c)), 100, 100, 800, 800);
+  x.imageSmoothingEnabled = false; x.drawImage(qrCv(shareFor(c), 800, qc(c)), 100, 100, 800, 800);
   T(x, 'Scanner ma Kart', 500, 1010, '600 44px Inter,sans-serif', '#09090B'); T(x, c.name, 500, 1062, '400 28px Inter,sans-serif', '#71717A', 1, 800); return cv;
 }
 function qrSvg(c) {
-  const m = mat(shareURL(c)), p = 4, s = m.n + 2 * p; let d = '';
+  const m = mat(shareFor(c)), p = 4, s = m.n + 2 * p; let d = '';
   for (let r = 0; r < m.n; r++) for (let k = 0; k < m.n; k++) if (m.d(r, k)) d += `M${k + p} ${r + p}h1v1h-1z`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${s} ${s + 5}" width="1000"><rect width="${s}" height="${s + 5}" fill="#fff"/><path d="${d}" fill="${qc(c)}"/><text x="${s / 2}" y="${s + 2.8}" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="2.2" font-weight="600" fill="#09090B">Scanner ma Kart</text></svg>`;
 }
@@ -228,7 +245,7 @@ function drawLock(cv, c) {
   T(x, c.title, 540, 800, '400 26px Inter,sans-serif', P.tx, .75, 700);
   const bt = [c.company, c.city].filter(Boolean).join(' · ');
   if (bt) { x.font = '500 20px Inter,sans-serif'; const w = Math.min(x.measureText(bt).width + 48, 700); rr(x, 540 - w / 2, 826, w, 44, 22); x.fillStyle = a; x.globalAlpha = .16; x.fill(); x.globalAlpha = 1; T(x, bt, 540, 856, '500 20px Inter,sans-serif', P.tx, .9, 650); }
-  rr(x, 292, 900, 496, 496, 32); x.fillStyle = '#fff'; x.fill(); x.imageSmoothingEnabled = false; x.drawImage(qrCv(shareURL(c), 440, '#09090B'), 320, 928, 440, 440);
+  rr(x, 292, 900, 496, 496, 32); x.fillStyle = '#fff'; x.fill(); x.imageSmoothingEnabled = false; x.drawImage(qrCv(shareFor(c), 440, '#09090B'), 320, 928, 440, 440);
   x.fillStyle = P.tx; x.globalAlpha = .15; x.fillRect(250, 1470, 580, 1.5); x.globalAlpha = 1;
   T(x, 'Scanner pour enregistrer le contact', 540, 1544, '500 24px Inter,sans-serif', P.tx, .8);
   T(x, 'Kart', 540, 1820, '600 26px Inter,sans-serif', P.tx, .5);
@@ -238,7 +255,7 @@ function drawVisio(cv, c) {
   const g = x.createRadialGradient(960, 540, 100, 960, 540, 1200); g.addColorStop(0, warm ? '#292524' : '#18181B'); g.addColorStop(1, warm ? '#1C1917' : '#09090B'); x.fillStyle = g; x.fillRect(0, 0, 1920, 1080);
   grid(x, 1920, 1080, '#fff', 120);                               // zone centrale 350 à 1570 px : aucun élément
   rr(x, 72, 72, 540, 210, 28); x.fillStyle = 'rgba(24,24,27,.85)'; x.fill(); x.strokeStyle = 'rgba(255,255,255,.12)'; x.lineWidth = 1.5; x.stroke();
-  rr(x, 100, 100, 154, 154, 18); x.fillStyle = '#fff'; x.fill(); x.imageSmoothingEnabled = false; x.drawImage(qrCv(shareURL(c), 138, '#09090B'), 108, 108, 138, 138);
+  rr(x, 100, 100, 154, 154, 18); x.fillStyle = '#fff'; x.fill(); x.imageSmoothingEnabled = false; x.drawImage(qrCv(shareFor(c), 138, '#09090B'), 108, 108, 138, 138);
   T(x, c.name || 'Votre nom', 282, 140, '700 28px Inter,sans-serif', '#FAFAFA', 1, 300, 'left');
   T(x, c.title, 282, 172, '400 18px Inter,sans-serif', '#FAFAFA', .75, 300, 'left');
   T(x, [c.company, c.city].filter(Boolean).join(' · '), 282, 200, '400 16px Inter,sans-serif', '#FAFAFA', .55, 300, 'left');
@@ -246,7 +263,7 @@ function drawVisio(cv, c) {
 }
 function sig(c) {
   const a = hex(c.accent), im = /^https?:\/\//.test(c.avatar) ? `<td style="padding-right:14px;vertical-align:top"><img src="${esc(c.avatar)}" width="64" height="64" alt="" style="border-radius:32px;display:block"></td>` : '';
-  return `<table cellpadding="0" cellspacing="0" style="font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#09090B"><tr>${im}<td style="border-left:3px solid ${a};padding-left:14px"><div style="font-size:16px;font-weight:bold">${esc(c.name)}</div><div style="color:#52525B;padding-top:2px">${esc([c.title, c.company].filter(Boolean).join(' · '))}</div><div style="padding-top:8px;color:#3F3F46">${[c.phone && esc(c.phone), c.email && `<a href="mailto:${esc(c.email)}" style="color:#3F3F46;text-decoration:none">${esc(c.email)}</a>`].filter(Boolean).join(' | ')}</div><div style="padding-top:4px"><a href="${esc(shareURL(c))}" style="color:${a};text-decoration:none;font-weight:bold">Ma carte Kart</a></div></td></tr></table>`;
+  return `<table cellpadding="0" cellspacing="0" style="font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#09090B"><tr>${im}<td style="border-left:3px solid ${a};padding-left:14px"><div style="font-size:16px;font-weight:bold">${esc(c.name)}</div><div style="color:#52525B;padding-top:2px">${esc([c.title, c.company].filter(Boolean).join(' · '))}</div><div style="padding-top:8px;color:#3F3F46">${[c.phone && esc(c.phone), c.email && `<a href="mailto:${esc(c.email)}" style="color:#3F3F46;text-decoration:none">${esc(c.email)}</a>`].filter(Boolean).join(' | ')}</div><div style="padding-top:4px"><a href="${esc(shareFor(c))}" style="color:${a};text-decoration:none;font-weight:bold">Ma carte Kart</a></div></td></tr></table>`;
 }
 let qt; const qrUpd = () => { clearTimeout(qt); qt = setTimeout(drawKit, 220); };
 async function drawKit() {
@@ -296,7 +313,7 @@ function renderEd() {
   const tb = $('#tbs');
   if (!tb.children.length) { tb.innerHTML = [['id', 'user', 'Identité & Contact'], ['bl', 'layout-grid', 'Liens & Blocs'], ['ds', 'palette', 'Design & Thème'], ['qr', 'qr-code', 'QR Code & Kit Pro']].map(([k, i, l]) => `<button class="tb" data-tab="${k}"><i data-lucide="${i}"></i>${l}</button>`).join(''); }
   [...tb.children].forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
-  $('#pane').innerHTML = PANES[tab](); icons(); movePill(); if (tab === 'qr') drawKit();
+  $('#pane').innerHTML = PANES[tab](); icons(); movePill(); if (tab === 'qr') { drawKit(); shorten().then(s => { if (s) qrUpd(); }); }   // QR Code construit sur le lien court
   if (lastTab && lastTab !== tab && !RM) $('#pane').animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: EZ });
   lastTab = tab;
 }
@@ -324,7 +341,9 @@ function openStudio() { show('studio'); renderAll(); }
 function startNew() { if (S.saved && S.cards.length < 3) { S.cards.push(blank()); S.cur = S.cards.length - 1; save(); } openStudio(); }
 function renderLanding() { const c = S.cards[S.cur] || demo(); $('#lpv').innerHTML = kard(c, false); halo(c.theme); $('#resume').classList.toggle('hidden', !S.saved); icons(); stagger($('#lpv')); }
 async function copyLink(t) {
-  const u = shareCur();
+  // Raccourcit d'abord (is.gd), puis copie ; en cas d'échec, le lien complet est copié
+  const s = await shorten(), u = s || shareCur();
+  if (!s) toast(navigator.onLine === false ? 'Hors connexion : lien complet copié' : 'Raccourcisseur indisponible : lien complet copié');
   try { await navigator.clipboard.writeText(u); toast('Lien Kart copié'); tick(t); }
   catch (e) { modal(`<h3 class="font-semibold text-lg">Votre lien Kart</h3><input class="fld mt-3" readonly value="${esc(u)}" onfocus="this.select()"><div class="flex justify-end mt-4"><button class="btn dark" data-act="close">Fermer</button></div>`); }
 }
@@ -338,16 +357,11 @@ const ACT = {
   full: () => modal(kard(C(), 'full'), true),
   rmphoto: () => { C().photo = ''; save(); renderEd(); renderPv(); },
   short: async t => {
-    const l = shareURL();
     if (navigator.onLine === false) return toast('Hors connexion : raccourcissement impossible');
     t.disabled = true;
-    try {
-      const r = await fetch('https://is.gd/create.php?format=json&url=' + encodeURIComponent(l)), j = await r.json();
-      if (!j || !j.shorturl) throw new Error(j && j.errormessage);
-      SH = { long: l, short: j.shorturl }; updShare();
-      try { await navigator.clipboard.writeText(j.shorturl); toast('Lien raccourci et copié'); } catch (e) { toast('Lien raccourci'); }
-    } catch (e) { toast('Raccourcissement impossible, réessayez plus tard'); }
-    finally { t.disabled = false; }
+    const s = await shorten(); t.disabled = false;
+    if (!s) return toast('Raccourcissement impossible, réessayez plus tard');
+    try { await navigator.clipboard.writeText(s); toast('Lien raccourci et copié'); } catch (e) { toast('Lien raccourci'); }
   },
   home: () => { renderLanding(); show('landing'); },
   new: () => { history.replaceState(null, '', location.pathname); document.documentElement.classList.remove('vis'); PUB = null; closeModal(); startNew(); },
@@ -420,5 +434,21 @@ if (!RM && matchMedia('(hover:hover)').matches) document.querySelectorAll('.phon
   p.addEventListener('pointerleave', () => { p.style.setProperty('--rx', '0deg'); p.style.setProperty('--ry', '0deg'); p.classList.remove('tilt'); });
 });
 addEventListener('resize', movePill); document.fonts.ready.then(movePill);
+landingFx();
+}
+// Landing : QR Code décoratif réel, révélation au défilement, halo qui suit le curseur
+function landingFx() {
+  try {
+    const cv = $('#lpqr'), m = mat(location.origin + location.pathname), x = cv.getContext('2d'), k = cv.width / m.n;
+    x.fillStyle = '#FAFAFA';
+    for (let r = 0; r < m.n; r++) for (let c = 0; c < m.n; c++) if (m.d(r, c)) x.fillRect(c * k + .6, r * k + .6, k - 1.2, k - 1.2);
+  } catch (e) { }
+  const rv = [...document.querySelectorAll('#landing .rv')];
+  if (!RM && 'IntersectionObserver' in window) {
+    document.documentElement.classList.add('rv-on');
+    const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .15 });
+    rv.forEach((e, i) => { e.style.setProperty('--k', i % 4); io.observe(e); });
+  }
+  if (matchMedia('(hover:hover)').matches) document.querySelectorAll('.bt').forEach(b => b.addEventListener('pointermove', e => { const r = b.getBoundingClientRect(); b.style.setProperty('--mx', e.clientX - r.left + 'px'); b.style.setProperty('--my', e.clientY - r.top + 'px'); }));
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();

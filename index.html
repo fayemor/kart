@@ -5,8 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Kart — Carte de visite digitale</title>
 <meta name="description" content="Créez, personnalisez et partagez une carte de visite digitale avec QR Code. Gratuit, sans inscription.">
+<meta name="theme-color" content="#09090B">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Instrument+Serif&family=Playfair+Display:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&family=Playfair+Display:wght@500;700&display=swap" rel="stylesheet">
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/lz-string/1.5.0/lz-string.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -18,27 +19,64 @@
 
 <!-- Mode 1a : Landing -->
 <main id="landing" class="hidden min-h-screen">
-  <header class="max-w-6xl mx-auto flex items-center justify-between px-5 h-16">
-    <span class="flex items-center gap-2 font-semibold"><span data-logo="28"></span>Kart</span>
-    <span class="text-sm text-zinc-500">Gratuit, sans inscription</span>
+  <div class="orbs" aria-hidden="true"><i class="orb o1"></i><i class="orb o2"></i><i class="orb o3"></i></div>
+
+  <header class="lp-nav">
+    <span class="lp-brand"><span data-logo="28"></span>Kart</span>
+    <button class="btn lp-btn" data-act="start">Ouvrir le studio<i data-lucide="arrow-up-right"></i></button>
   </header>
-  <section class="max-w-6xl mx-auto px-5 py-10 grid md:grid-cols-2 gap-14 items-center">
+
+  <section class="lp-hero">
     <div>
-      <p class="text-sm text-zinc-500 mb-4">Studio de design graphique et d'identité numérique</p>
-      <h1 class="text-5xl md:text-6xl font-semibold tracking-tight leading-[1.05]">Votre carte de visite tient dans un lien.</h1>
-      <p class="mt-5 text-lg text-zinc-600 max-w-md">Composez une carte élégante, ajoutez votre QR Code, votre contact vCard et votre kit réseautage. Tout reste sur votre appareil.</p>
-      <div class="mt-8 flex flex-wrap gap-3">
-        <button class="btn dark" data-act="start">Créer ma Kart</button>
-        <button id="resume" class="btn hidden" data-act="resume">Reprendre ma carte en cours</button>
+      <span class="lp-pill mono"><b></b>Gratuit, sans inscription</span>
+      <h1 class="lp-h1">Votre carte de visite tient dans un <em>lien.</em></h1>
+      <p class="lp-lead">Composez une carte élégante, ajoutez votre QR Code, votre contact vCard et votre kit réseautage. Vos cartes restent enregistrées sur votre appareil.</p>
+      <div class="lp-cta">
+        <button class="btn lp-btn light" data-act="start">Créer ma Kart<i data-lucide="arrow-right"></i></button>
+        <button id="resume" class="btn lp-btn hidden" data-act="resume">Reprendre ma carte en cours</button>
       </div>
-      <ul class="mt-10 grid gap-3 text-sm text-zinc-600">
-        <li class="flex gap-3 items-center"><i data-lucide="qr-code"></i>QR Code haute définition en PNG et SVG</li>
-        <li class="flex gap-3 items-center"><i data-lucide="download"></i>Fiche contact .vcf compatible iOS et Google</li>
-        <li class="flex gap-3 items-center"><i data-lucide="image"></i>Fond d'écran, arrière-plan visio et signature e-mail</li>
-      </ul>
+      <p class="lp-meta mono">06 thèmes / 03 cartes / 00 inscription</p>
     </div>
-    <div class="flex justify-center"><div class="phone"><div class="scr" id="lpv"></div></div></div>
+    <div class="lp-stage"><div class="phone"><div class="scr" id="lpv"></div></div></div>
   </section>
+
+  <div class="lp-tick" aria-hidden="true">
+    <div class="lp-track mono">
+      <div><span>Minimalist Paper</span><i></i><span>Obsidian Dark</span><i></i><span>Teranga Sand &amp; Gold</span><i></i><span>Midnight Glass</span><i></i><span>Editorial Serif</span><i></i><span>Studio Brutal</span><i></i><span>QR Code</span><i></i><span>vCard</span><i></i><span>Wave</span><i></i><span>Orange Money</span><i></i><span>WhatsApp</span><i></i></div>
+      <div><span>Minimalist Paper</span><i></i><span>Obsidian Dark</span><i></i><span>Teranga Sand &amp; Gold</span><i></i><span>Midnight Glass</span><i></i><span>Editorial Serif</span><i></i><span>Studio Brutal</span><i></i><span>QR Code</span><i></i><span>vCard</span><i></i><span>Wave</span><i></i><span>Orange Money</span><i></i><span>WhatsApp</span><i></i></div>
+    </div>
+  </div>
+
+  <section class="lp-sec">
+    <p class="lp-eye mono rv">01 / Fonctions</p>
+    <h2 class="lp-h2 rv">Tout ce qu'il faut pour être retrouvé.</h2>
+    <div class="lp-bento">
+      <article class="bt big rv"><i data-lucide="qr-code"></i><canvas id="lpqr" class="art" width="220" height="220"></canvas><span class="ix mono">01</span><h3>QR Code haute définition</h3><p>Export PNG et SVG, à la couleur d'accent de votre carte. Le lien est raccourci automatiquement pour un QR Code net et facile à scanner.</p></article>
+      <article class="bt rv"><i data-lucide="download"></i><span class="ix mono">02</span><h3>Contact vCard</h3><p>Fiche .vcf compatible iOS et Google.</p></article>
+      <article class="bt rv"><i data-lucide="smartphone"></i><span class="ix mono">03</span><h3>Fond d'écran</h3><p>Écran verrouillé 1080 × 1920 avec votre QR Code.</p></article>
+      <article class="bt rv"><i data-lucide="video"></i><span class="ix mono">04</span><h3>Arrière-plan visio</h3><p>1920 × 1080, zone centrale dégagée.</p></article>
+      <article class="bt rv"><i data-lucide="mail"></i><span class="ix mono">05</span><h3>Signature e-mail</h3><p>Une signature HTML prête à coller.</p></article>
+      <article class="bt wide rv"><i data-lucide="wallet"></i><span class="ix mono">06</span><h3>Paiement Wave et Orange Money</h3><p>Une carte bancaire sobre, un numéro à copier d'un geste.</p></article>
+      <article class="bt wide rv"><i data-lucide="message-circle"></i><span class="ix mono">07</span><h3>WhatsApp, appel, e-mail, plan</h3><p>Chaque action de contact à portée de pouce.</p></article>
+    </div>
+  </section>
+
+  <section class="lp-sec">
+    <p class="lp-eye mono rv">02 / Mode d'emploi</p>
+    <h2 class="lp-h2 rv">Trois étapes, aucune inscription.</h2>
+    <ol class="lp-steps">
+      <li class="rv"><span class="n mono">01</span><h3>Composez</h3><p>Identité, liens, thème et couleur d'accent, avec un aperçu en direct.</p></li>
+      <li class="rv"><span class="n mono">02</span><h3>Partagez</h3><p>Un lien court, un QR Code, un fond d'écran ou une signature.</p></li>
+      <li class="rv"><span class="n mono">03</span><h3>Soyez retrouvé</h3><p>Vos contacts enregistrent votre fiche en un geste.</p></li>
+    </ol>
+  </section>
+
+  <section class="lp-final rv">
+    <h2 class="lp-h2" style="margin:0 auto">Votre carte, en quelques minutes.</h2>
+    <button class="btn lp-btn light" style="margin-top:28px" data-act="start">Créer ma Kart<i data-lucide="arrow-right"></i></button>
+  </section>
+
+  <footer class="lp-foot mono"><span>Kart</span><span>Carte de visite digitale</span></footer>
 </main>
 
 <!-- Mode 1b : Studio -->
@@ -55,7 +93,7 @@
       <nav id="tabs" class="overflow-x-auto border-b border-zinc-200 sticky top-0 bg-white z-10"><span id="pill"></span><div id="tbs" class="flex"></div></nav>
       <div id="pane" class="p-4"></div>
     </section>
-    <section id="pv" class="h-full overflow-y-auto flex flex-col items-center gap-4 py-6 pb-28 md:pb-6 bg-zinc-100">
+    <section id="pv" class="pvbg h-full overflow-y-auto flex flex-col items-center gap-4 py-6 pb-28 md:pb-6">
       <div id="dots" class="flex gap-3"></div>
       <div class="phone"><div class="scr" id="phone"></div></div>
       <div class="flex flex-wrap justify-center gap-2 px-4">

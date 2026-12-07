@@ -12,6 +12,16 @@ const icons = () => lucide.createIcons({ attrs: { 'stroke-width': 1.5 } });
 const lum = h => { const n = parseInt(h.slice(1), 16), f = v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; return .2126 * f(n >> 16) + .7152 * f(n >> 8 & 255) + .0722 * f(n & 255); };
 const onC = h => lum(h) > .45 ? '#09090B' : '#fff';
 
+/* ---------- Détection prioritaire du mode visiteur (#k=... ou ?k=...) ---------- */
+// Exécutée avant tout le reste : la landing et le studio sont masqués dès la première instruction.
+function getK() {
+  let r = null; const h = location.hash;
+  if (h.startsWith('#k=')) r = h.slice(3);
+  else { const q = new URLSearchParams(location.search).get('k'); if (q !== null) r = q; }
+  return r === null ? null : r.replace(/ /g, '+');   // certaines applis transforment « + » en espace
+}
+if (getK() !== null) document.documentElement.classList.add('vis');
+
 const LOGO = (s = 28) => `<svg width="${s}" height="${s}" viewBox="0 0 32 32" fill="none" aria-label="Kart"><rect width="32" height="32" rx="9" fill="#09090B"/><path d="M11 8v16M11 16.5 21 8M14.5 14l6.5 10" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 const THEMES = {
@@ -28,7 +38,7 @@ const CITIES = ['Dakar', 'Thiès', 'Saint-Louis', 'Touba', 'Abidjan', 'Bamako', 
 const AVAIL = ['', 'Disponible pour mission', 'Ouvert aux opportunités', 'En rendez-vous'];
 
 /* ---------- Données ---------- */
-const blank = () => ({ label: 'Nouvelle carte', name: '', title: '', company: '', city: '', bio: '', avatar: '', avail: '', phone: '', email: '', site: '', wa: '', waMsg: 'Bonjour, je vous contacte depuis votre carte digitale.', maps: '', layout: 'list', theme: 'paper', accent: '#09090B', blocks: [] });
+const blank = () => ({ label: 'Nouvelle carte', name: '', title: '', company: '', city: '', bio: '', avatar: '', photo: '', avail: '', phone: '', email: '', site: '', wa: '', waMsg: 'Bonjour, je vous contacte depuis votre carte digitale.', maps: '', layout: 'list', theme: 'paper', accent: '#09090B', blocks: [] });
 const demo = () => ({
   ...blank(), label: 'Carte Pro', name: 'Moussa Diallo', title: 'Product Designer & Consultant', company: 'Atelier Teranga', city: 'Dakar',
   bio: 'Je conçois des produits numériques sobres et utiles pour des équipes en Afrique et en Europe.', avail: 'Disponible pour mission',
@@ -44,10 +54,14 @@ const demo = () => ({
   ]
 });
 // Nettoie toute carte venant d'un lien ou du stockage (contenu non fiable)
-function norm(c) {
+// local = true pour le stockage de l'appareil (la photo importée est conservée) ; false pour un lien (photo ignorée)
+const photoOk = u => /^data:image\/(webp|png|jpeg);base64,/i.test(u || '') ? u : '';
+function norm(c, local) {
   const b = blank(), o = {};
-  for (const k in b) o[k] = typeof b[k] === 'string' && k !== 'avatar' && typeof c[k] === 'string' ? c[k].slice(0, 500) : b[k];
-  o.avatar = imgOk(c.avatar); o.layout = c.layout === 'bento' ? 'bento' : 'list';
+  for (const k in b) o[k] = typeof b[k] === 'string' && k !== 'avatar' && k !== 'photo' && typeof c[k] === 'string' ? c[k].slice(0, 500) : b[k];
+  o.avatar = imgOk(c.avatar); o.photo = '';
+  if (local) { o.photo = photoOk(c.photo) || photoOk(c.avatar); if (photoOk(c.avatar)) o.avatar = ''; }
+  o.layout = c.layout === 'bento' ? 'bento' : 'list';
   o.theme = THEMES[c.theme] ? c.theme : 'paper'; o.accent = hex(c.accent);
   o.blocks = (Array.isArray(c.blocks) ? c.blocks : []).slice(0, 24).filter(x => x && KINDS[x.k]).map(x => ({ k: x.k, a: String(x.a || '').slice(0, 80), b: String(x.b || '').slice(0, 300), c: String(x.c || '').slice(0, 100) }));
   return o;
@@ -56,11 +70,51 @@ const LS = 'kart.v1', S = { cards: [], cur: 0, saved: false };
 let PUB = null, tab = 'id', K = { lock: 'carbon', vis: 'dark', mirror: false };
 const C = () => S.cards[S.cur], cur = () => PUB || C();
 function load() {
-  try { const s = JSON.parse(localStorage.getItem(LS)); if (s && s.cards && s.cards.length) { S.cards = s.cards.slice(0, 3).map(norm); S.cur = Math.min(s.cur | 0, S.cards.length - 1); S.saved = true; return; } } catch (e) { }
+  try { const s = JSON.parse(localStorage.getItem(LS)); if (s && s.cards && s.cards.length) { S.cards = s.cards.slice(0, 3).map(x => norm(x, true)); S.cur = Math.min(s.cur | 0, S.cards.length - 1); S.saved = true; return; } } catch (e) { }
   S.cards = [demo()];
 }
 const save = () => { S.saved = true; try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) { } };
-const shareURL = (c = C(), full = false) => { const { label, ...p } = c; if (!full && p.avatar.startsWith('data:')) p.avatar = ''; return location.href.split('#')[0] + '#k=' + LZString.compressToEncodedURIComponent(JSON.stringify(p)); };
+
+/* ---------- Lien partageable : format compact ---------- */
+// Clés d'une lettre, valeurs vides et valeurs par défaut supprimées, aucune image Base64.
+const K2C = { linkedin: 'li', x: 'x', instagram: 'ig', github: 'gh', tiktok: 'tk', youtube: 'yt', behance: 'be', portfolio: 'pf', pay: 'py', feat: 'ft' };
+const C2K = Object.fromEntries(Object.entries(K2C).map(([k, v]) => [v, k]));
+const noProto = s => String(s || '').replace(/^https:\/\//i, '');
+function pack(c) {
+  const th = THEMES[c.theme] ? c.theme : 'paper', ac = hex(c.accent);
+  const o = {
+    n: c.name, t: c.title, c: c.company, l: c.city, b: c.bio, p: c.phone, e: c.email, s: noProto(c.site), w: c.wa, m: c.maps, st: c.avail,
+    a: /^https?:\/\//i.test(c.avatar || '') ? noProto(c.avatar) : '',            // jamais d'image Base64 dans l'URL
+    wm: c.waMsg === blank().waMsg ? '' : c.waMsg,
+    th: th === 'paper' ? '' : th,
+    ac: ac.toLowerCase() === THEMES[th][1].toLowerCase() ? '' : ac.slice(1),
+    ly: c.layout === 'bento' ? 'b' : '',
+    lk: c.blocks.map(b => {
+      const r = [K2C[b.k], b.a === KINDS[b.k][0] ? '' : b.a, noProto(b.b), b.c];
+      while (r.length > 1 && !r[r.length - 1]) r.pop();
+      return r;
+    })
+  };
+  for (const k in o) { const v = o[k]; if (v === '' || v == null || (Array.isArray(v) && !v.length)) delete o[k]; }
+  return o;
+}
+// Accepte le format compact et l'ancien format (clés complètes)
+function unpack(o) {
+  if (!o || typeof o !== 'object') return null;
+  if ('name' in o || 'blocks' in o || 'theme' in o) return norm(o);
+  const g = k => typeof o[k] === 'string' ? o[k] : '', th = THEMES[o.th] ? o.th : 'paper';
+  let av = g('a'); if (/^data:/i.test(av)) av = ''; else if (av && !/^https?:\/\//i.test(av)) av = 'https://' + av;
+  return norm({
+    name: g('n'), title: g('t'), company: g('c'), city: g('l'), bio: g('b'), phone: g('p'), email: g('e'), site: g('s'), wa: g('w'), maps: g('m'), avail: g('st'),
+    waMsg: typeof o.wm === 'string' ? o.wm : blank().waMsg, avatar: av, theme: th,
+    accent: /^[0-9a-f]{6}$/i.test(g('ac')) ? '#' + g('ac') : THEMES[th][1],
+    layout: o.ly === 'b' || o.ly === 'bento' ? 'bento' : 'list',
+    blocks: (Array.isArray(o.lk) ? o.lk : []).filter(Array.isArray).map(r => ({ k: C2K[r[0]] || r[0], a: r[1] || '', b: r[2] || '', c: r[3] || '' }))
+  });
+}
+const shareURL = (c = C()) => location.origin + location.pathname + '#k=' + LZString.compressToEncodedURIComponent(JSON.stringify(pack(c)));
+let SH = null;                                                  // lien raccourci : { long, short }
+const shareCur = () => { const l = shareURL(); return SH && SH.long === l ? SH.short : l; };
 
 /* ---------- Interface : toast, modale ---------- */
 const EZ = 'cubic-bezier(0.22, 1, 0.36, 1)', RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -88,9 +142,11 @@ const closeModal = () => $('#modal').classList.add('hidden');
 const show = v => { ['landing', 'studio', 'public'].forEach(i => $('#' + i).classList.toggle('hidden', i !== v)); document.body.classList.toggle('pubv', v === 'public'); scrollTo(0, 0); };
 
 /* ---------- Rendu de la carte (studio, aperçu, vue publique) ---------- */
-function kard(c, pub) {
+// mode : 'pub' (vue visiteur, avec pied de page), 'full' (aperçu visiteur dans le studio) ou vide (aperçu local avec photo importée)
+function kard(c, mode) {
+  const pub = mode === 'pub', src = imgOk(mode ? c.avatar : (c.photo || c.avatar));
   const a = hex(c.accent), ini = c.name.trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || 'K';
-  const av = imgOk(c.avatar) ? `<img class="av" alt="" src="${esc(c.avatar)}">` : `<div class="av" style="background:linear-gradient(135deg,var(--ac),#52525B);color:var(--on)">${esc(ini)}</div>`;
+  const av = src ? `<img class="av" alt="" src="${esc(src)}">` : `<div class="av" style="background:linear-gradient(135deg,var(--ac),#52525B);color:var(--on)">${esc(ini)}</div>`;
   const A = (h, i, l) => h ? `<a class="act" href="${esc(h)}" ${/^http/.test(h) ? 'target="_blank" rel="noopener"' : ''}><i data-lucide="${i}"></i><span>${l}</span></a>` : '';
   const wa = digits(c.wa || c.phone), site = url(c.site);
   const acts = A(wa && `https://wa.me/${wa}?text=${encodeURIComponent(c.waMsg)}`, 'message-circle', 'WhatsApp')
@@ -109,7 +165,7 @@ function kard(c, pub) {
   ${c.city ? `<p class="ct"><i data-lucide="map-pin"></i>${esc(c.city)}</p>` : ''}${c.avail ? `<div><span class="bdg"><b></b>${esc(c.avail)}</span></div>` : ''}${c.bio ? `<p class="bio">${esc(c.bio)}</p>` : ''}</div>
   <button class="act pri" data-act="vcf"><i data-lucide="download"></i><span>Enregistrer le contact</span></button>
   <div class="acts">${acts}</div><div class="blks ${c.layout}">${c.blocks.map(blk).join('')}</div>
-  ${pub ? '<a class="sig" href="#" data-act="new">Créé avec Kart • Créer la mienne</a>' : ''}</div></div>`;
+  ${pub ? '<a class="sig" href="#" data-act="new">Créé avec Kart • Créer ma propre carte</a>' : ''}</div></div>`;
 }
 
 /* ---------- vCard 3.0 ---------- */
@@ -199,7 +255,7 @@ async function drawKit() {
   try {
     const q = qrPng(c), cq = $('#cq'); cq.width = q.width; cq.height = q.height; cq.getContext('2d').drawImage(q, 0, 0);
     drawLock($('#cl'), c); drawVisio($('#cv'), c);
-  } catch (e) { toast('Lien trop long pour le QR Code : retirez la photo importée.'); }
+  } catch (e) { toast('Lien trop long pour le QR Code : réduisez le contenu de la carte.'); }
 }
 
 /* ---------- Studio : panneaux d'édition ---------- */
@@ -212,10 +268,11 @@ const brow = (b, i) => `<div class="brow"><div class="flex items-center gap-2"><
 ${b.k === 'feat' ? `<input class="fld" data-b="${i}" data-k="c" value="${esc(b.c)}" placeholder="Sous-titre">` : ''}</div>`;
 const opts = (arr, v) => arr.map(([k, l]) => `<option value="${k}" ${v === k ? 'selected' : ''}>${l}</option>`).join('');
 const PANES = {
-  id: () => { const c = C(), du = c.avatar.startsWith('data:'); return `<datalist id="cities">${CITIES.map(v => `<option value="${v}">`).join('')}</datalist>
+  id: () => { const c = C(); return `<datalist id="cities">${CITIES.map(v => `<option value="${v}">`).join('')}</datalist>
 ${F('Nom de la carte (usage interne)', 'label')}
-<label class="lbl">Photo</label><div class="flex gap-2"><input class="fld" data-f="avatar" placeholder="URL d'une image (LinkedIn, GitHub, Gravatar)" value="${du ? '' : esc(c.avatar)}"><label class="btn cursor-pointer shrink-0"><i data-lucide="upload"></i>Importer<input id="file" type="file" accept="image/*" hidden></label></div>
-<p class="hint">${du ? 'Photo importée (miniature 110 px). Collez une URL pour la remplacer.' : 'Sans photo, un avatar à initiales est généré.'}</p>
+<label class="lbl">Photo de la carte publique (URL)</label><input class="fld" data-f="avatar" placeholder="URL d'une image publique (LinkedIn, GitHub, Gravatar)" value="${esc(c.avatar)}">
+<label class="lbl">Photo locale (cet appareil uniquement)</label><div class="flex gap-2"><label class="btn cursor-pointer shrink-0"><i data-lucide="upload"></i>Importer<input id="file" type="file" accept="image/*" hidden></label>${c.photo ? '<button class="btn" data-act="rmphoto"><i data-lucide="trash-2"></i>Retirer</button>' : ''}</div>
+<p class="hint">Seule l'URL d'image est incluse dans le lien partagé, ce qui le garde court. Une photo importée reste sur cet appareil : elle sert à l'aperçu et n'apparaît pas sur la carte publique. Sans URL, vos initiales sont affichées aux visiteurs.</p>
 ${F('Nom complet', 'name')}<div class="grid grid-cols-2 gap-3"><div>${F('Titre / Poste', 'title')}</div><div>${F('Entreprise', 'company')}</div></div>
 ${F('Ville', 'city', { l: 'cities' })}${F('Courte bio', 'bio', { ta: 1, m: 240 })}
 <label class="lbl">Disponibilité</label><select class="fld" data-f="avail">${opts(AVAIL.map(v => [v, v || 'Aucun badge']), c.avail)}</select>
@@ -252,7 +309,13 @@ function renderPv() {
   // Même contenu : on ne change que thème et accent, les transitions CSS font le reste
   if (k && inner === lastInner) { k.className = m[1]; k.setAttribute('style', m[2]); } else { $('#phone').innerHTML = h; lastInner = inner; }
   $('#dots').innerHTML = Object.entries(THEMES).map(([k, [n, , sw]]) => `<button class="dot ${C().theme === k ? 'on' : ''}" data-theme="${k}" title="${n}" aria-label="${n}" style="--d:${sw}"></button>`).join('');
-  icons();
+  icons(); updShare();
+}
+// Zone de partage : lien affiché, longueur, bouton de raccourcissement
+function updShare() {
+  const i = $('#lnk'); if (!i) return;
+  const l = shareURL(), s = !!(SH && SH.long === l), v = s ? SH.short : l;
+  i.value = v; $('#lninfo').textContent = v.length + ' caractères'; $('#shbtn').style.display = s ? 'none' : '';
 }
 const fillSel = () => { $('#sel').innerHTML = S.cards.map((c, i) => `<option value="${i}" ${i === S.cur ? 'selected' : ''}>${esc(c.label || 'Carte ' + (i + 1))}</option>`).join(''); };
 const renderAll = () => { fillSel(); renderEd(); renderPv(); };
@@ -261,7 +324,7 @@ function openStudio() { show('studio'); renderAll(); }
 function startNew() { if (S.saved && S.cards.length < 3) { S.cards.push(blank()); S.cur = S.cards.length - 1; save(); } openStudio(); }
 function renderLanding() { const c = S.cards[S.cur] || demo(); $('#lpv').innerHTML = kard(c, false); halo(c.theme); $('#resume').classList.toggle('hidden', !S.saved); icons(); stagger($('#lpv')); }
 async function copyLink(t) {
-  const u = shareURL(C(), true);
+  const u = shareCur();
   try { await navigator.clipboard.writeText(u); toast('Lien Kart copié'); tick(t); }
   catch (e) { modal(`<h3 class="font-semibold text-lg">Votre lien Kart</h3><input class="fld mt-3" readonly value="${esc(u)}" onfocus="this.select()"><div class="flex justify-end mt-4"><button class="btn dark" data-act="close">Fermer</button></div>`); }
 }
@@ -272,9 +335,22 @@ const ACT = {
   vcf: () => { const c = cur(), p = c.name.trim().split(/\s+/); dl(new Blob([vcard(c)], { type: 'text/vcard;charset=utf-8' }), `Kart_${slug(p[0] || 'Contact')}${p.length > 1 ? '_' + slug(p[p.length - 1]) : ''}.vcf`); toast('Contact téléchargé'); },
   copy: t => navigator.clipboard.writeText(t.dataset.v).then(() => { toast('Numéro copié'); tick(t, '.ml'); }, () => toast('Copie impossible')),
   link: copyLink, close: closeModal, start: startNew, resume: openStudio,
-  full: () => modal(kard(C(), true), true),
+  full: () => modal(kard(C(), 'full'), true),
+  rmphoto: () => { C().photo = ''; save(); renderEd(); renderPv(); },
+  short: async t => {
+    const l = shareURL();
+    if (navigator.onLine === false) return toast('Hors connexion : raccourcissement impossible');
+    t.disabled = true;
+    try {
+      const r = await fetch('https://is.gd/create.php?format=json&url=' + encodeURIComponent(l)), j = await r.json();
+      if (!j || !j.shorturl) throw new Error(j && j.errormessage);
+      SH = { long: l, short: j.shorturl }; updShare();
+      try { await navigator.clipboard.writeText(j.shorturl); toast('Lien raccourci et copié'); } catch (e) { toast('Lien raccourci'); }
+    } catch (e) { toast('Raccourcissement impossible, réessayez plus tard'); }
+    finally { t.disabled = false; }
+  },
   home: () => { renderLanding(); show('landing'); },
-  new: () => { history.replaceState(null, '', location.pathname + location.search); PUB = null; closeModal(); startNew(); },
+  new: () => { history.replaceState(null, '', location.pathname); document.documentElement.classList.remove('vis'); PUB = null; closeModal(); startNew(); },
   newcard: () => { if (S.cards.length >= 3) return toast('Trois cartes maximum'); S.cards.push(blank()); S.cur = S.cards.length - 1; save(); renderAll(); },
   delcard: () => S.cards.length < 2 ? toast('Gardez au moins une carte') : modal(`<h3 class="font-semibold text-lg">Supprimer cette carte ?</h3><p class="text-sm text-zinc-500 mt-2">« ${esc(C().label)} » sera retirée de cet appareil.</p><div class="flex justify-end gap-2 mt-5"><button class="btn" data-act="close">Annuler</button><button class="btn dark" data-act="delok">Supprimer</button></div>`),
   delok: () => { S.cards.splice(S.cur, 1); S.cur = 0; save(); closeModal(); renderAll(); },
@@ -287,7 +363,7 @@ const ACT = {
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-act],[data-tab],[data-theme],[data-add],[data-del],[data-lay],[data-go]'); if (!t) return;
   const d = t.dataset, c = S.cards.length && C();
-  if (d.act) { if (t.tagName === 'A') e.preventDefault(); Promise.resolve().then(() => ACT[d.act](t)).catch(() => toast('Action impossible : lien trop long, retirez la photo importée.')); }
+  if (d.act) { if (t.tagName === 'A') e.preventDefault(); Promise.resolve().then(() => ACT[d.act](t)).catch(() => toast('Action impossible, veuillez réessayer')); }
   else if (d.go) $('#studio').dataset.pane = d.go;
   else if (d.tab) { tab = d.tab; renderEd(); }
   else if (d.theme) { c.theme = d.theme; c.accent = THEMES[d.theme][1]; upd(); renderEd(); }
@@ -301,7 +377,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', async e => {
   const t = e.target, d = t.dataset;
-  if (t.id === 'file' && t.files[0]) { try { C().avatar = await shrink(t.files[0]); renderEd(); upd(); } catch (er) { toast('Image illisible'); } }
+  if (t.id === 'file' && t.files[0]) { try { C().photo = await shrink(t.files[0]); renderEd(); upd(); } catch (er) { toast('Image illisible'); } }
   else if (d.q) { K[d.q] = t.type === 'checkbox' ? t.checked : t.value; d.q === 'mirror' ? $('#cv').classList.toggle('mir', K.mirror) : drawKit(); }
 });
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
@@ -309,18 +385,28 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal()
 $('#sel').addEventListener('change', e => { S.cur = +e.target.value; save(); renderAll(); });
 
 /* ---------- Routage : studio créateur ou carte publique (#k=...) ---------- */
+// Visiteur : lecture seule, le localStorage du visiteur n'est jamais modifié.
 function route() {
-  PUB = null; const h = location.hash;
-  if (h.startsWith('#k=')) {
-    try {
-      const o = JSON.parse(LZString.decompressFromEncodedURIComponent(h.slice(3)));
-      if (o && typeof o === 'object') { PUB = norm(o); $('#public').innerHTML = kard(PUB, true); icons(); stagger($('#public')); show('public'); document.title = (PUB.name || 'Kart') + ' — Kart'; return; }
-    } catch (e) { }
+  PUB = null; const raw = getK(), root = document.documentElement;
+  if (raw !== null) {
+    root.classList.add('vis');
+    let c = null;
+    try { c = unpack(JSON.parse(LZString.decompressFromEncodedURIComponent(raw))); } catch (e) { }
+    if (c) {
+      PUB = c; document.title = (c.name || 'Kart') + ' — Kart';
+      try { $('#public').innerHTML = kard(c, 'pub'); show('public'); icons(); stagger($('#public')); } catch (e) { toast('Affichage partiel de la carte'); show('public'); }
+    } else {
+      $('#public').innerHTML = `<div class="kard th-paper" style="--ac:#09090B;--on:#fff"><div class="in" style="text-align:center;padding-top:80px"><i data-lucide="unlink" style="width:32px;height:32px;margin:0 auto 16px;color:var(--mu)"></i><h1 class="nm">Carte introuvable</h1><p class="ti" style="margin:8px 0 24px">Ce lien est incomplet ou n'est plus valide.</p><button class="btn dark" data-act="new">Créer ma propre carte</button></div></div>`;
+      document.title = 'Kart'; show('public'); icons();
+    }
+    return;
   }
-  document.title = 'Kart — Carte de visite digitale'; renderLanding(); show('landing');
+  root.classList.remove('vis'); document.title = 'Kart — Carte de visite digitale'; renderLanding(); show('landing');
 }
+function boot() {
 addEventListener('hashchange', route);
 load();
+route();                                                        // mode visiteur ou landing, avant toute décoration
 document.querySelectorAll('[data-logo]').forEach(e => e.innerHTML = LOGO(+e.dataset.logo));
 document.querySelectorAll('.phone').forEach(p => p.insertAdjacentHTML('afterbegin', CHROME));
 clk(); setInterval(clk, 20000);
@@ -334,4 +420,5 @@ if (!RM && matchMedia('(hover:hover)').matches) document.querySelectorAll('.phon
   p.addEventListener('pointerleave', () => { p.style.setProperty('--rx', '0deg'); p.style.setProperty('--ry', '0deg'); p.classList.remove('tilt'); });
 });
 addEventListener('resize', movePill); document.fonts.ready.then(movePill);
-route();
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();

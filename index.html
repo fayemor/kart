@@ -62,6 +62,14 @@
         <button class="btn dark" data-act="link"><i data-lucide="link"></i>Copier mon lien Kart</button>
         <button class="btn" data-act="full"><i data-lucide="maximize-2"></i>Aperçu plein écran</button>
       </div>
+      <div class="w-full max-w-[340px] px-4">
+        <label class="lbl" for="lnk" style="margin:0 0 5px">Lien à partager</label>
+        <input id="lnk" class="fld mono" readonly onfocus="this.select()" style="font-size:12px">
+        <div class="flex items-center justify-between gap-2 mt-2">
+          <span id="lninfo" class="hint" style="margin:0"></span>
+          <button id="shbtn" class="btn" data-act="short"><i data-lucide="scissors"></i>Raccourcir le lien</button>
+        </div>
+      </div>
     </section>
   </div>
   <nav class="md:hidden fixed bottom-0 inset-x-0 z-20 grid grid-cols-2 bg-white border-t border-zinc-200" style="padding-bottom:env(safe-area-inset-bottom)">

@@ -33,6 +33,9 @@ svg.lucide{width:18px;height:18px;flex:none}
 }
 @media(min-width:768px){#studio:not(.hidden){display:flex}}
 
+/* ---------- Mode visiteur : plein écran, studio et landing masqués ---------- */
+html.vis #landing,html.vis #studio,html.vis .grain{display:none!important}
+
 /* ---------- Simulateur smartphone ---------- */
 .phone{width:300px;height:620px;flex:none;border:10px solid #18181B;border-radius:44px;overflow:hidden;background:#fff;box-shadow:0 30px 60px -24px rgba(0,0,0,.35)}
 .scr{height:100%;overflow:auto;scrollbar-width:none}

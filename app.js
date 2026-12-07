@@ -1,0 +1,295 @@
+'use strict';
+/* =========================================================
+   Kart — carte de visite digitale (100 % côté client)
+   ========================================================= */
+const $ = (s, e = document) => e.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+const hex = c => /^#[0-9a-f]{6}$/i.test(c) ? c : '#09090B';
+const url = u => { u = String(u || '').trim(); if (!u || /^(javascript|data|vbscript):/i.test(u)) return ''; return /^https?:\/\//i.test(u) ? u : 'https://' + u; };
+const imgOk = u => /^(https?:\/\/|data:image\/(webp|png|jpeg);base64,)/i.test(u || '') ? u : '';
+const digits = s => String(s || '').replace(/\D/g, '');
+const icons = () => lucide.createIcons({ attrs: { 'stroke-width': 1.5 } });
+const lum = h => { const n = parseInt(h.slice(1), 16), f = v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; return .2126 * f(n >> 16) + .7152 * f(n >> 8 & 255) + .0722 * f(n & 255); };
+const onC = h => lum(h) > .45 ? '#09090B' : '#fff';
+
+const LOGO = (s = 28) => `<svg width="${s}" height="${s}" viewBox="0 0 32 32" fill="none" aria-label="Kart"><rect width="32" height="32" rx="9" fill="#09090B"/><path d="M11 8v16M11 16.5 21 8M14.5 14l6.5 10" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+const THEMES = {
+  paper: ['Minimalist Paper', '#09090B', '#FAFAFA'], obsidian: ['Obsidian Dark', '#E4E4E7', '#09090B'],
+  sand: ['Teranga Sand & Gold', '#B45309', '#F7F4EF'], glass: ['Midnight Glass', '#A5B4FC', '#1E1B4B'],
+  edit: ['Editorial Serif', '#09090B', '#FBF9F4'], brut: ['Studio Brutal', '#FF4D00', '#F4F4F0']
+};
+const KINDS = {
+  linkedin: ['LinkedIn', 'linkedin'], x: ['X', 'twitter'], instagram: ['Instagram', 'instagram'], github: ['GitHub', 'github'],
+  tiktok: ['TikTok', 'music-2'], youtube: ['YouTube', 'youtube'], behance: ['Behance', 'palette'], portfolio: ['Portfolio', 'globe'],
+  pay: ['Paiement Wave / Orange Money', 'wallet'], feat: ['Projet phare', 'star']
+};
+const CITIES = ['Dakar', 'Thiès', 'Saint-Louis', 'Touba', 'Abidjan', 'Bamako', 'Lomé', 'Cotonou', 'Douala', 'Casablanca', 'Paris', 'Bruxelles', 'Montréal'];
+const AVAIL = ['', 'Disponible pour mission', 'Ouvert aux opportunités', 'En rendez-vous'];
+
+/* ---------- Données ---------- */
+const blank = () => ({ label: 'Nouvelle carte', name: '', title: '', company: '', city: '', bio: '', avatar: '', avail: '', phone: '', email: '', site: '', wa: '', waMsg: 'Bonjour, je vous contacte depuis votre carte digitale.', maps: '', layout: 'list', theme: 'paper', accent: '#09090B', blocks: [] });
+const demo = () => ({
+  ...blank(), label: 'Carte Pro', name: 'Moussa Diallo', title: 'Product Designer & Consultant', company: 'Atelier Teranga', city: 'Dakar',
+  bio: 'Je conçois des produits numériques sobres et utiles pour des équipes en Afrique et en Europe.', avail: 'Disponible pour mission',
+  phone: '+221 77 123 45 67', email: 'moussa@atelier-teranga.com', site: 'https://atelier-teranga.com', wa: '+221771234567',
+  layout: 'bento', theme: 'sand', accent: '#B45309',
+  blocks: [
+    { k: 'feat', a: 'Refonte de l\'application Teranga Pay', b: 'https://atelier-teranga.com/projets', c: 'Étude de cas, 2026' },
+    { k: 'linkedin', a: 'LinkedIn', b: 'https://linkedin.com/in/moussadiallo', c: '' },
+    { k: 'instagram', a: 'Instagram', b: 'https://instagram.com/moussadiallo', c: '' },
+    { k: 'behance', a: 'Behance', b: 'https://behance.net/moussadiallo', c: '' },
+    { k: 'github', a: 'GitHub', b: 'https://github.com/moussadiallo', c: '' },
+    { k: 'pay', a: 'Wave', b: '+221 77 123 45 67', c: '' }
+  ]
+});
+// Nettoie toute carte venant d'un lien ou du stockage (contenu non fiable)
+function norm(c) {
+  const b = blank(), o = {};
+  for (const k in b) o[k] = typeof b[k] === 'string' && k !== 'avatar' && typeof c[k] === 'string' ? c[k].slice(0, 500) : b[k];
+  o.avatar = imgOk(c.avatar); o.layout = c.layout === 'bento' ? 'bento' : 'list';
+  o.theme = THEMES[c.theme] ? c.theme : 'paper'; o.accent = hex(c.accent);
+  o.blocks = (Array.isArray(c.blocks) ? c.blocks : []).slice(0, 24).filter(x => x && KINDS[x.k]).map(x => ({ k: x.k, a: String(x.a || '').slice(0, 80), b: String(x.b || '').slice(0, 300), c: String(x.c || '').slice(0, 100) }));
+  return o;
+}
+const LS = 'kart.v1', S = { cards: [], cur: 0, saved: false };
+let PUB = null, tab = 'id', K = { lock: 'carbon', vis: 'dark', mirror: false };
+const C = () => S.cards[S.cur], cur = () => PUB || C();
+function load() {
+  try { const s = JSON.parse(localStorage.getItem(LS)); if (s && s.cards && s.cards.length) { S.cards = s.cards.slice(0, 3).map(norm); S.cur = Math.min(s.cur | 0, S.cards.length - 1); S.saved = true; return; } } catch (e) { }
+  S.cards = [demo()];
+}
+const save = () => { S.saved = true; try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) { } };
+const shareURL = (c = C()) => { const { label, ...p } = c; return location.href.split('#')[0] + '#k=' + LZString.compressToEncodedURIComponent(JSON.stringify(p)); };
+
+/* ---------- Interface : toast, modale ---------- */
+let tt; const toast = m => { const e = $('#toast'); e.textContent = m; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 2300); };
+const modal = (h, full) => { const m = $('#modal'); m.innerHTML = `<div class="mdl ${full ? 'full' : ''}">${full ? '<button class="ic x" data-act="close" aria-label="Fermer"><i data-lucide="x"></i></button>' : ''}${h}</div>`; m.classList.remove('hidden'); icons(); };
+const closeModal = () => $('#modal').classList.add('hidden');
+const show = v => { ['landing', 'studio', 'public'].forEach(i => $('#' + i).classList.toggle('hidden', i !== v)); scrollTo(0, 0); };
+
+/* ---------- Rendu de la carte (studio, aperçu, vue publique) ---------- */
+function kard(c, pub) {
+  const a = hex(c.accent), ini = c.name.trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || 'K';
+  const av = imgOk(c.avatar) ? `<img class="av" alt="" src="${esc(c.avatar)}">` : `<div class="av" style="background:linear-gradient(135deg,${a},#52525B);color:${onC(a)}">${esc(ini)}</div>`;
+  const A = (h, i, l) => h ? `<a class="act" href="${esc(h)}" ${/^http/.test(h) ? 'target="_blank" rel="noopener"' : ''}><i data-lucide="${i}"></i><span>${l}</span></a>` : '';
+  const wa = digits(c.wa || c.phone), site = url(c.site);
+  const acts = A(wa && `https://wa.me/${wa}?text=${encodeURIComponent(c.waMsg)}`, 'message-circle', 'WhatsApp')
+    + A(c.phone && 'tel:' + c.phone.replace(/[^\d+]/g, ''), 'phone', 'Appeler')
+    + A(c.email && 'mailto:' + c.email, 'mail', 'E-mail')
+    + A((c.maps || c.city) && 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(c.maps || [c.company, c.city].filter(Boolean).join(' ')), 'map-pin', 'Plan')
+    + A(site, 'globe', 'Site');
+  const blk = b => {
+    const [n, i] = KINDS[b.k], h = url(b.b), lk = h ? `href="${esc(h)}" target="_blank" rel="noopener"` : '';
+    if (b.k === 'pay') return `<button class="blk wide pay" data-act="copy" data-v="${esc(b.b)}"><i data-lucide="${i}"></i><span><b>${esc(b.a || 'Wave')}</b><small>${esc(b.b || 'Numéro à renseigner')}</small></span><i data-lucide="copy" class="ml"></i></button>`;
+    if (b.k === 'feat') return `<a class="blk wide" ${lk}><i data-lucide="${i}"></i><span><small>Projet phare</small><b>${esc(b.a || 'Titre du projet')}</b><small>${esc(b.c)}</small></span><i data-lucide="arrow-up-right" class="ml"></i></a>`;
+    return `<a class="blk" ${lk}><i data-lucide="${i}"></i><span>${esc(b.a || n)}</span></a>`;
+  };
+  return `<div class="kard th-${c.theme}" style="--ac:${a};--on:${onC(a)}"><div class="in">
+  <div class="hd">${av}<h1 class="nm">${esc(c.name || 'Votre nom')}</h1><p class="ti">${esc([c.title, c.company].filter(Boolean).join(' · ') || 'Titre · Entreprise')}</p>
+  ${c.city ? `<p class="ct"><i data-lucide="map-pin"></i>${esc(c.city)}</p>` : ''}${c.avail ? `<div><span class="bdg"><b></b>${esc(c.avail)}</span></div>` : ''}${c.bio ? `<p class="bio">${esc(c.bio)}</p>` : ''}</div>
+  <button class="act pri" data-act="vcf"><i data-lucide="download"></i><span>Enregistrer le contact</span></button>
+  <div class="acts">${acts}</div><div class="blks ${c.layout}">${c.blocks.map(blk).join('')}</div>
+  ${pub ? '<a class="sig" href="#" data-act="new">Créé avec Kart • Créer la mienne</a>' : ''}</div></div>`;
+}
+
+/* ---------- vCard 3.0 ---------- */
+function vcard(c) {
+  const p = c.name.trim().split(/\s+/), l = p.length > 1 ? p.pop() : '', f = p.join(' '), v = s => String(s).replace(/([,;\\])/g, '\\$1').replace(/\n/g, '\\n');
+  const L = ['BEGIN:VCARD', 'VERSION:3.0', `N:${v(l)};${v(f)};;;`, `FN:${v(c.name || 'Contact')}`];
+  if (c.company) L.push('ORG:' + v(c.company)); if (c.title) L.push('TITLE:' + v(c.title));
+  if (c.phone) L.push('TEL;TYPE=CELL:' + c.phone); if (c.email) L.push('EMAIL;TYPE=INTERNET:' + c.email);
+  if (url(c.site)) L.push('URL:' + url(c.site)); if (c.city) L.push('ADR;TYPE=WORK:;;;' + v(c.city) + ';;;'); if (c.bio) L.push('NOTE:' + v(c.bio));
+  L.push('END:VCARD'); return L.join('\r\n');
+}
+const slug = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\W+/g, '');
+function dl(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+
+/* ---------- Avatar : miniature WebP 110 x 110 ---------- */
+async function shrink(file) {
+  const b = await createImageBitmap(file), s = Math.min(b.width, b.height), cv = document.createElement('canvas');
+  cv.width = cv.height = 110; cv.getContext('2d').drawImage(b, (b.width - s) / 2, (b.height - s) / 2, s, s, 0, 0, 110, 110);
+  return cv.toDataURL('image/webp', .65);
+}
+
+/* ---------- QR Code (matrice qrcode.js, rendu maison) ---------- */
+function mat(t) { const o = new QRCode(document.createElement('div'), { text: t, width: 8, height: 8, correctLevel: QRCode.CorrectLevel.L })._oQRCode; return { n: o.getModuleCount(), d: (r, c) => o.isDark(r, c) }; }
+function qrCv(t, px, fg) {
+  const m = mat(t), k = Math.max(2, Math.round(px / m.n)), cv = document.createElement('canvas'); cv.width = cv.height = m.n * k;
+  const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); x.fillStyle = fg;
+  for (let r = 0; r < m.n; r++) for (let c = 0; c < m.n; c++) if (m.d(r, c)) x.fillRect(c * k, r * k, k, k);
+  return cv;
+}
+const qc = c => lum(hex(c.accent)) > .5 ? '#09090B' : hex(c.accent);
+const rr = (x, a, b, w, h, r) => { x.beginPath(); x.roundRect(a, b, w, h, r); };
+const T = (x, s, X, Y, f, col, al = 1, w, a = 'center') => { x.font = f; x.fillStyle = col; x.globalAlpha = al; x.textAlign = a; x.fillText(s, X, Y, w); x.globalAlpha = 1; };
+function qrPng(c) {
+  const cv = document.createElement('canvas'), x = cv.getContext('2d'); cv.width = 1000; cv.height = 1120;
+  x.fillStyle = '#fff'; x.fillRect(0, 0, 1000, 1120); rr(x, 24, 24, 952, 1072, 48); x.strokeStyle = '#E4E4E7'; x.lineWidth = 3; x.stroke();
+  x.imageSmoothingEnabled = false; x.drawImage(qrCv(shareURL(c), 800, qc(c)), 100, 100, 800, 800);
+  T(x, 'Scanner ma Kart', 500, 1010, '600 44px Inter,sans-serif', '#09090B'); T(x, c.name, 500, 1062, '400 28px Inter,sans-serif', '#71717A', 1, 800); return cv;
+}
+function qrSvg(c) {
+  const m = mat(shareURL(c)), p = 4, s = m.n + 2 * p; let d = '';
+  for (let r = 0; r < m.n; r++) for (let k = 0; k < m.n; k++) if (m.d(r, k)) d += `M${k + p} ${r + p}h1v1h-1z`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${s} ${s + 5}" width="1000"><rect width="${s}" height="${s + 5}" fill="#fff"/><path d="${d}" fill="${qc(c)}"/><text x="${s / 2}" y="${s + 2.8}" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="2.2" font-weight="600" fill="#09090B">Scanner ma Kart</text></svg>`;
+}
+
+/* ---------- Kit réseautage : fond d'écran, visio, signature ---------- */
+const LOCK = {
+  carbon: { bg: ['#09090B', '#18181B'], card: '#141417', tx: '#FAFAFA', ln: 'rgba(255,255,255,.14)' },
+  sand: { bg: ['#F7F4EF', '#EDE5D6'], card: '#FFFFFF', tx: '#1C1917', ln: 'rgba(180,83,9,.35)' },
+  night: { bg: ['#0F172A', '#1E1B4B'], card: 'rgba(255,255,255,.08)', tx: '#F8FAFC', ln: 'rgba(255,255,255,.22)' }
+};
+function grid(x, w, h, col, step) { x.strokeStyle = col; x.globalAlpha = .04; x.lineWidth = 1; for (let i = 0; i <= w; i += step) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, h); x.stroke(); } for (let j = 0; j <= h; j += step) { x.beginPath(); x.moveTo(0, j); x.lineTo(w, j); x.stroke(); } x.globalAlpha = 1; }
+function drawLock(cv, c) {
+  const x = cv.getContext('2d'), P = LOCK[K.lock], a = hex(c.accent); cv.width = 1080; cv.height = 1920;
+  let g = x.createLinearGradient(0, 0, 0, 1920); g.addColorStop(0, P.bg[0]); g.addColorStop(1, P.bg[1]); x.fillStyle = g; x.fillRect(0, 0, 1080, 1920);
+  g = x.createRadialGradient(540, 0, 0, 540, 0, 700); g.addColorStop(0, a + '33'); g.addColorStop(1, a + '00'); x.fillStyle = g; x.fillRect(0, 0, 1080, 620);
+  grid(x, 1080, 620, P.tx, 60);                                   // zone horloge : 0 à 620 px, volontairement épurée
+  x.save(); x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = 60; x.shadowOffsetY = 20; rr(x, 150, 660, 780, 960, 48); x.fillStyle = P.card; x.fill(); x.restore();
+  rr(x, 150, 660, 780, 960, 48); x.strokeStyle = P.ln; x.lineWidth = 1.5; x.stroke();
+  T(x, c.name || 'Votre nom', 540, 752, '700 44px Inter,sans-serif', P.tx, 1, 700);
+  T(x, c.title, 540, 800, '400 26px Inter,sans-serif', P.tx, .75, 700);
+  const bt = [c.company, c.city].filter(Boolean).join(' · ');
+  if (bt) { x.font = '500 20px Inter,sans-serif'; const w = Math.min(x.measureText(bt).width + 48, 700); rr(x, 540 - w / 2, 826, w, 44, 22); x.fillStyle = a; x.globalAlpha = .16; x.fill(); x.globalAlpha = 1; T(x, bt, 540, 856, '500 20px Inter,sans-serif', P.tx, .9, 650); }
+  rr(x, 292, 900, 496, 496, 32); x.fillStyle = '#fff'; x.fill(); x.imageSmoothingEnabled = false; x.drawImage(qrCv(shareURL(c), 440, '#09090B'), 320, 928, 440, 440);
+  x.fillStyle = P.tx; x.globalAlpha = .15; x.fillRect(250, 1470, 580, 1.5); x.globalAlpha = 1;
+  T(x, 'Scanner pour enregistrer le contact', 540, 1544, '500 24px Inter,sans-serif', P.tx, .8);
+  T(x, 'Kart', 540, 1820, '600 26px Inter,sans-serif', P.tx, .5);
+}
+function drawVisio(cv, c) {
+  const x = cv.getContext('2d'), warm = K.vis === 'warm', a = hex(c.accent), ac = lum(a) < .15 ? '#E4E4E7' : a; cv.width = 1920; cv.height = 1080;
+  const g = x.createRadialGradient(960, 540, 100, 960, 540, 1200); g.addColorStop(0, warm ? '#292524' : '#18181B'); g.addColorStop(1, warm ? '#1C1917' : '#09090B'); x.fillStyle = g; x.fillRect(0, 0, 1920, 1080);
+  grid(x, 1920, 1080, '#fff', 120);                               // zone centrale 350 à 1570 px : aucun élément
+  rr(x, 72, 72, 540, 210, 28); x.fillStyle = 'rgba(24,24,27,.85)'; x.fill(); x.strokeStyle = 'rgba(255,255,255,.12)'; x.lineWidth = 1.5; x.stroke();
+  rr(x, 100, 100, 154, 154, 18); x.fillStyle = '#fff'; x.fill(); x.imageSmoothingEnabled = false; x.drawImage(qrCv(shareURL(c), 138, '#09090B'), 108, 108, 138, 138);
+  T(x, c.name || 'Votre nom', 282, 140, '700 28px Inter,sans-serif', '#FAFAFA', 1, 300, 'left');
+  T(x, c.title, 282, 172, '400 18px Inter,sans-serif', '#FAFAFA', .75, 300, 'left');
+  T(x, [c.company, c.city].filter(Boolean).join(' · '), 282, 200, '400 16px Inter,sans-serif', '#FAFAFA', .55, 300, 'left');
+  T(x, 'Scanner ma Kart', 282, 240, '600 15px Inter,sans-serif', ac, 1, 300, 'left');
+}
+function sig(c) {
+  const a = hex(c.accent), im = /^https?:\/\//.test(c.avatar) ? `<td style="padding-right:14px;vertical-align:top"><img src="${esc(c.avatar)}" width="64" height="64" alt="" style="border-radius:32px;display:block"></td>` : '';
+  return `<table cellpadding="0" cellspacing="0" style="font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#09090B"><tr>${im}<td style="border-left:3px solid ${a};padding-left:14px"><div style="font-size:16px;font-weight:bold">${esc(c.name)}</div><div style="color:#52525B;padding-top:2px">${esc([c.title, c.company].filter(Boolean).join(' · '))}</div><div style="padding-top:8px;color:#3F3F46">${[c.phone && esc(c.phone), c.email && `<a href="mailto:${esc(c.email)}" style="color:#3F3F46;text-decoration:none">${esc(c.email)}</a>`].filter(Boolean).join(' | ')}</div><div style="padding-top:4px"><a href="${esc(shareURL(c))}" style="color:${a};text-decoration:none;font-weight:bold">Ma carte Kart</a></div></td></tr></table>`;
+}
+let qt; const qrUpd = () => { clearTimeout(qt); qt = setTimeout(drawKit, 220); };
+async function drawKit() {
+  if (tab !== 'qr' || !$('#cq')) return; const c = C(); $('#sg').innerHTML = sig(c);
+  await Promise.all(['400', '500', '600', '700'].map(w => document.fonts.load(w + ' 20px Inter')));
+  try {
+    const q = qrPng(c), cq = $('#cq'); cq.width = q.width; cq.height = q.height; cq.getContext('2d').drawImage(q, 0, 0);
+    drawLock($('#cl'), c); drawVisio($('#cv'), c);
+  } catch (e) { toast('Lien trop long pour le QR Code : retirez la photo importée.'); }
+}
+
+/* ---------- Studio : panneaux d'édition ---------- */
+const F = (l, f, o = {}) => `<label class="lbl">${l}</label>` + (o.ta
+  ? `<textarea class="fld" rows="3" data-f="${f}" maxlength="${o.m || 200}">${esc(C()[f])}</textarea>`
+  : `<input class="fld" data-f="${f}" value="${esc(C()[f])}" ${o.ph ? `placeholder="${o.ph}"` : ''} ${o.l ? `list="${o.l}"` : ''} ${o.t ? `type="${o.t}"` : ''}>`);
+const brow = (b, i) => `<div class="brow"><div class="flex items-center gap-2"><i data-lucide="${KINDS[b.k][1]}"></i><b class="text-sm flex-1">${KINDS[b.k][0]}</b><button class="ic" data-del="${i}" aria-label="Supprimer le bloc"><i data-lucide="trash-2"></i></button></div>
+<input class="fld" data-b="${i}" data-k="a" value="${esc(b.a)}" placeholder="${b.k === 'feat' ? 'Titre' : b.k === 'pay' ? 'Wave ou Orange Money' : 'Libellé'}">
+<input class="fld" data-b="${i}" data-k="b" value="${esc(b.b)}" placeholder="${b.k === 'pay' ? 'Numéro marchand ou téléphone' : 'https://'}">
+${b.k === 'feat' ? `<input class="fld" data-b="${i}" data-k="c" value="${esc(b.c)}" placeholder="Sous-titre">` : ''}</div>`;
+const opts = (arr, v) => arr.map(([k, l]) => `<option value="${k}" ${v === k ? 'selected' : ''}>${l}</option>`).join('');
+const PANES = {
+  id: () => { const c = C(), du = c.avatar.startsWith('data:'); return `<datalist id="cities">${CITIES.map(v => `<option value="${v}">`).join('')}</datalist>
+${F('Nom de la carte (usage interne)', 'label')}
+<label class="lbl">Photo</label><div class="flex gap-2"><input class="fld" data-f="avatar" placeholder="URL d'une image (LinkedIn, GitHub, Gravatar)" value="${du ? '' : esc(c.avatar)}"><label class="btn cursor-pointer shrink-0"><i data-lucide="upload"></i>Importer<input id="file" type="file" accept="image/*" hidden></label></div>
+<p class="hint">${du ? 'Photo importée (miniature 110 px). Collez une URL pour la remplacer.' : 'Sans photo, un avatar à initiales est généré.'}</p>
+${F('Nom complet', 'name')}<div class="grid grid-cols-2 gap-3"><div>${F('Titre / Poste', 'title')}</div><div>${F('Entreprise', 'company')}</div></div>
+${F('Ville', 'city', { l: 'cities' })}${F('Courte bio', 'bio', { ta: 1, m: 240 })}
+<label class="lbl">Disponibilité</label><select class="fld" data-f="avail">${opts(AVAIL.map(v => [v, v || 'Aucun badge']), c.avail)}</select>
+<div class="h3">Contact</div>${F('Téléphone', 'phone', { t: 'tel' })}${F('E-mail', 'email', { t: 'email' })}${F('Site web', 'site')}
+${F('Numéro WhatsApp (avec indicatif)', 'wa', { ph: '+221…' })}${F('Message d\'accroche WhatsApp', 'waMsg', { ta: 1 })}${F('Lieu pour Google Maps', 'maps', { ph: 'Par défaut : entreprise et ville' })}`; },
+  bl: () => `<div>${[['list', 'list', 'Liste épurée'], ['bento', 'layout-grid', 'Grille Bento']].map(([k, i, l]) => `<button class="chip ${C().layout === k ? 'sel' : ''}" data-lay="${k}"><i data-lucide="${i}"></i>${l}</button>`).join('')}</div>
+<div class="h3">Blocs</div>${C().blocks.map(brow).join('') || '<p class="hint">Aucun bloc pour le moment.</p>'}
+<div class="h3">Ajouter un bloc</div>${Object.entries(KINDS).map(([k, [n, i]]) => `<button class="chip" data-add="${k}"><i data-lucide="${i}"></i>${n}</button>`).join('')}`,
+  ds: () => `<div class="h3" style="margin-top:0">Thème</div><div class="grid grid-cols-2 gap-2">${Object.entries(THEMES).map(([k, [n, , sw]]) => `<button class="chip ${C().theme === k ? 'sel' : ''}" style="margin:0" data-theme="${k}"><span class="dot" style="--d:${sw}"></span>${n}</button>`).join('')}</div>
+<label class="lbl">Couleur d'accent</label><input type="color" class="clr" data-f="accent" value="${hex(C().accent)}">`,
+  qr: () => `<div class="h3" style="margin-top:0">QR Code</div><div class="flex gap-4 items-center"><canvas id="cq" class="cv" style="width:130px"></canvas><div class="grid gap-2"><button class="btn" data-act="dlqr"><i data-lucide="download"></i>PNG</button><button class="btn" data-act="dlsvg"><i data-lucide="download"></i>SVG</button></div></div>
+<div class="h3">Fond d'écran smartphone (1080 × 1920)</div><select class="fld" data-q="lock">${opts([['carbon', 'Carbone mat'], ['sand', 'Sable & Or'], ['night', 'Dégradé nuit']], K.lock)}</select>
+<div class="flex gap-4 items-end mt-3"><canvas id="cl" class="cv" style="width:150px"></canvas><button class="btn" data-act="dll"><i data-lucide="download"></i>PNG</button></div>
+<div class="h3">Arrière-plan visio (1920 × 1080)</div><div class="grid grid-cols-2 gap-3 items-center"><select class="fld" data-q="vis">${opts([['dark', 'Carbone profond'], ['warm', 'Teinte chaude']], K.vis)}</select><label class="text-sm flex gap-2 items-center"><input type="checkbox" data-q="mirror" ${K.mirror ? 'checked' : ''}>Mode Miroir (aperçu caméra)</label></div>
+<canvas id="cv" class="cv mt-3 ${K.mirror ? 'mir' : ''}" style="width:100%"></canvas><button class="btn mt-3" data-act="dlv"><i data-lucide="download"></i>PNG</button>
+<div class="h3">Signature e-mail</div><div id="sg" class="sgb"></div><button class="btn dark mt-3" data-act="sig"><i data-lucide="copy"></i>Copier la signature HTML</button>`
+};
+function renderEd() {
+  $('#tabs').innerHTML = [['id', 'user', 'Identité & Contact'], ['bl', 'layout-grid', 'Liens & Blocs'], ['ds', 'palette', 'Design & Thème'], ['qr', 'qr-code', 'QR Code & Kit Pro']]
+    .map(([k, i, l]) => `<button class="tb ${tab === k ? 'on' : ''}" data-tab="${k}"><i data-lucide="${i}"></i>${l}</button>`).join('');
+  $('#pane').innerHTML = PANES[tab](); icons(); if (tab === 'qr') drawKit();
+}
+function renderPv() {
+  $('#phone').innerHTML = kard(C(), false);
+  $('#dots').innerHTML = Object.entries(THEMES).map(([k, [n, , sw]]) => `<button class="dot ${C().theme === k ? 'on' : ''}" data-theme="${k}" title="${n}" aria-label="${n}" style="--d:${sw}"></button>`).join('');
+  icons();
+}
+const fillSel = () => { $('#sel').innerHTML = S.cards.map((c, i) => `<option value="${i}" ${i === S.cur ? 'selected' : ''}>${esc(c.label || 'Carte ' + (i + 1))}</option>`).join(''); };
+const renderAll = () => { fillSel(); renderEd(); renderPv(); };
+const upd = () => { save(); renderPv(); fillSel(); if (tab === 'qr') qrUpd(); };
+function openStudio() { show('studio'); renderAll(); }
+function startNew() { if (S.saved && S.cards.length < 3) { S.cards.push(blank()); S.cur = S.cards.length - 1; save(); } openStudio(); }
+function renderLanding() { $('#lpv').innerHTML = kard(S.cards[S.cur] || demo(), false); $('#resume').classList.toggle('hidden', !S.saved); icons(); }
+async function copyLink() {
+  const u = shareURL();
+  try { await navigator.clipboard.writeText(u); toast('Lien Kart copié'); }
+  catch (e) { modal(`<h3 class="font-semibold text-lg">Votre lien Kart</h3><input class="fld mt-3" readonly value="${esc(u)}" onfocus="this.select()"><div class="flex justify-end mt-4"><button class="btn dark" data-act="close">Fermer</button></div>`); }
+}
+
+/* ---------- Actions ---------- */
+const blobOf = cv => new Promise(r => cv.toBlob(r, 'image/png'));
+const ACT = {
+  vcf: () => { const c = cur(), p = c.name.trim().split(/\s+/); dl(new Blob([vcard(c)], { type: 'text/vcard;charset=utf-8' }), `Kart_${slug(p[0] || 'Contact')}${p.length > 1 ? '_' + slug(p[p.length - 1]) : ''}.vcf`); toast('Contact téléchargé'); },
+  copy: t => navigator.clipboard.writeText(t.dataset.v).then(() => toast('Numéro copié'), () => toast('Copie impossible')),
+  link: copyLink, close: closeModal, start: startNew, resume: openStudio,
+  full: () => modal(kard(C(), true), true),
+  home: () => { renderLanding(); show('landing'); },
+  new: () => { history.replaceState(null, '', location.pathname + location.search); PUB = null; closeModal(); startNew(); },
+  newcard: () => { if (S.cards.length >= 3) return toast('Trois cartes maximum'); S.cards.push(blank()); S.cur = S.cards.length - 1; save(); renderAll(); },
+  delcard: () => S.cards.length < 2 ? toast('Gardez au moins une carte') : modal(`<h3 class="font-semibold text-lg">Supprimer cette carte ?</h3><p class="text-sm text-zinc-500 mt-2">« ${esc(C().label)} » sera retirée de cet appareil.</p><div class="flex justify-end gap-2 mt-5"><button class="btn" data-act="close">Annuler</button><button class="btn dark" data-act="delok">Supprimer</button></div>`),
+  delok: () => { S.cards.splice(S.cur, 1); S.cur = 0; save(); closeModal(); renderAll(); },
+  dlqr: async () => dl(await blobOf(qrPng(C())), 'Kart_QR.png'),
+  dlsvg: () => dl(new Blob([qrSvg(C())], { type: 'image/svg+xml' }), 'Kart_QR.svg'),
+  dll: async () => dl(await blobOf($('#cl')), 'Kart_Lockscreen.png'),
+  dlv: async () => dl(await blobOf($('#cv')), 'Kart_Visio.png'),
+  sig: () => navigator.clipboard.writeText(sig(C())).then(() => toast('Signature HTML copiée'), () => toast('Copie impossible'))
+};
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-act],[data-tab],[data-theme],[data-add],[data-del],[data-lay],[data-go]'); if (!t) return;
+  const d = t.dataset, c = S.cards.length && C();
+  if (d.act) { if (t.tagName === 'A') e.preventDefault(); Promise.resolve().then(() => ACT[d.act](t)).catch(() => toast('Action impossible : lien trop long, retirez la photo importée.')); }
+  else if (d.go) $('#studio').dataset.pane = d.go;
+  else if (d.tab) { tab = d.tab; renderEd(); }
+  else if (d.theme) { c.theme = d.theme; c.accent = THEMES[d.theme][1]; upd(); renderEd(); }
+  else if (d.lay) { c.layout = d.lay; upd(); renderEd(); }
+  else if (d.add) { if (c.blocks.length >= 24) return toast('24 blocs maximum'); c.blocks.push({ k: d.add, a: KINDS[d.add][0].split(' ')[0] === 'Paiement' ? 'Wave' : '', b: '', c: '' }); upd(); renderEd(); }
+  else if (d.del !== undefined) { c.blocks.splice(+d.del, 1); upd(); renderEd(); }
+});
+document.addEventListener('input', e => {
+  const t = e.target, d = t.dataset;
+  if (d.f) { C()[d.f] = t.value; upd(); } else if (d.b !== undefined) { C().blocks[+d.b][d.k] = t.value; upd(); }
+});
+document.addEventListener('change', async e => {
+  const t = e.target, d = t.dataset;
+  if (t.id === 'file' && t.files[0]) { try { C().avatar = await shrink(t.files[0]); renderEd(); upd(); } catch (er) { toast('Image illisible'); } }
+  else if (d.q) { K[d.q] = t.type === 'checkbox' ? t.checked : t.value; d.q === 'mirror' ? $('#cv').classList.toggle('mir', K.mirror) : drawKit(); }
+});
+$('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+$('#sel').addEventListener('change', e => { S.cur = +e.target.value; save(); renderAll(); });
+
+/* ---------- Routage : studio créateur ou carte publique (#k=...) ---------- */
+function route() {
+  PUB = null; const h = location.hash;
+  if (h.startsWith('#k=')) {
+    try {
+      const o = JSON.parse(LZString.decompressFromEncodedURIComponent(h.slice(3)));
+      if (o && typeof o === 'object') { PUB = norm(o); $('#public').innerHTML = kard(PUB, true); icons(); show('public'); document.title = (PUB.name || 'Kart') + ' — Kart'; return; }
+    } catch (e) { }
+  }
+  document.title = 'Kart — Carte de visite digitale'; renderLanding(); show('landing');
+}
+addEventListener('hashchange', route);
+load();
+document.querySelectorAll('[data-logo]').forEach(e => e.innerHTML = LOGO(+e.dataset.logo));
+route();

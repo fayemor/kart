@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kart — Carte de visite digitale</title>
+<meta name="description" content="Créez, personnalisez et partagez une carte de visite digitale avec QR Code. Gratuit, sans inscription.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Instrument+Serif&family=Playfair+Display:wght@500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/lz-string/1.5.0/lz-string.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://unpkg.com/lucide@0.383.0/dist/umd/lucide.min.js"></script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- Mode 1a : Landing -->
+<main id="landing" class="hidden min-h-screen">
+  <header class="max-w-6xl mx-auto flex items-center justify-between px-5 h-16">
+    <span class="flex items-center gap-2 font-semibold"><span data-logo="28"></span>Kart</span>
+    <span class="text-sm text-zinc-500">Gratuit, sans inscription</span>
+  </header>
+  <section class="max-w-6xl mx-auto px-5 py-10 grid md:grid-cols-2 gap-14 items-center">
+    <div>
+      <p class="text-sm text-zinc-500 mb-4">Studio de design graphique et d'identité numérique</p>
+      <h1 class="text-5xl md:text-6xl font-semibold tracking-tight leading-[1.05]">Votre carte de visite tient dans un lien.</h1>
+      <p class="mt-5 text-lg text-zinc-600 max-w-md">Composez une carte élégante, ajoutez votre QR Code, votre contact vCard et votre kit réseautage. Tout reste sur votre appareil.</p>
+      <div class="mt-8 flex flex-wrap gap-3">
+        <button class="btn dark" data-act="start">Créer ma Kart</button>
+        <button id="resume" class="btn hidden" data-act="resume">Reprendre ma carte en cours</button>
+      </div>
+      <ul class="mt-10 grid gap-3 text-sm text-zinc-600">
+        <li class="flex gap-3 items-center"><i data-lucide="qr-code"></i>QR Code haute définition en PNG et SVG</li>
+        <li class="flex gap-3 items-center"><i data-lucide="download"></i>Fiche contact .vcf compatible iOS et Google</li>
+        <li class="flex gap-3 items-center"><i data-lucide="image"></i>Fond d'écran, arrière-plan visio et signature e-mail</li>
+      </ul>
+    </div>
+    <div class="flex justify-center"><div class="phone"><div class="scr" id="lpv"></div></div></div>
+  </section>
+</main>
+
+<!-- Mode 1b : Studio -->
+<div id="studio" class="hidden h-[100dvh] flex-col" data-pane="edit">
+  <header class="flex items-center gap-2 px-4 h-14 shrink-0 border-b border-zinc-200 bg-white">
+    <button class="ic" data-act="home" aria-label="Accueil"><span data-logo="26"></span></button>
+    <select id="sel" class="fld !w-auto max-w-[160px]" aria-label="Choisir une carte"></select>
+    <button class="ic" data-act="newcard" aria-label="Nouvelle carte"><i data-lucide="plus"></i></button>
+    <button class="ic" data-act="delcard" aria-label="Supprimer la carte"><i data-lucide="trash-2"></i></button>
+    <span class="ml-auto hidden md:block text-xs text-zinc-400">Enregistré sur cet appareil</span>
+  </header>
+  <div class="flex-1 min-h-0 md:grid md:grid-cols-[minmax(380px,520px)_1fr]">
+    <section id="ed" class="h-full overflow-y-auto bg-white md:border-r border-zinc-200 pb-24 md:pb-6">
+      <nav id="tabs" class="flex overflow-x-auto border-b border-zinc-200 sticky top-0 bg-white z-10"></nav>
+      <div id="pane" class="p-4"></div>
+    </section>
+    <section id="pv" class="h-full overflow-y-auto flex flex-col items-center gap-4 py-6 pb-28 md:pb-6 bg-zinc-100">
+      <div id="dots" class="flex gap-3"></div>
+      <div class="phone"><div class="scr" id="phone"></div></div>
+      <div class="flex flex-wrap justify-center gap-2 px-4">
+        <button class="btn dark" data-act="link"><i data-lucide="link"></i>Copier mon lien Kart</button>
+        <button class="btn" data-act="full"><i data-lucide="maximize-2"></i>Aperçu plein écran</button>
+      </div>
+    </section>
+  </div>
+  <nav class="md:hidden fixed bottom-0 inset-x-0 z-20 grid grid-cols-2 bg-white border-t border-zinc-200" style="padding-bottom:env(safe-area-inset-bottom)">
+    <button class="mtab" data-go="edit"><i data-lucide="pencil"></i>Éditeur</button>
+    <button class="mtab" data-go="view"><i data-lucide="eye"></i>Aperçu</button>
+  </nav>
+</div>
+
+<!-- Mode 2 : Vue publique visiteur -->
+<div id="public" class="hidden"></div>
+
+<div id="modal" class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4"></div>
+<div id="toast" role="status"></div>
+
+<script src="app.js"></script>
+</body>
+</html>

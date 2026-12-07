@@ -63,15 +63,34 @@ const save = () => { S.saved = true; try { localStorage.setItem(LS, JSON.stringi
 const shareURL = (c = C(), full = false) => { const { label, ...p } = c; if (!full && p.avatar.startsWith('data:')) p.avatar = ''; return location.href.split('#')[0] + '#k=' + LZString.compressToEncodedURIComponent(JSON.stringify(p)); };
 
 /* ---------- Interface : toast, modale ---------- */
-let tt; const toast = m => { const e = $('#toast'); e.textContent = m; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 2300); };
+const EZ = 'cubic-bezier(0.22, 1, 0.36, 1)', RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let tt; const toast = m => { const e = $('#toast'); e.classList.remove('on'); e.textContent = m; void e.offsetWidth; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 2300); };
+// Icône qui devient une coche animée, puis revient
+const CHECK = '<svg class="lucide" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+function tick(el, sel = 'svg') {
+  const s = el && el.querySelector(sel); if (!s || s.dataset.t) return;
+  const o = s.outerHTML, w = document.createElement('div'); w.innerHTML = CHECK; const c = w.firstChild;
+  c.dataset.t = 1; c.setAttribute('class', (s.getAttribute('class') || 'lucide') + ' tick'); s.replaceWith(c);
+  setTimeout(() => { if (c.isConnected) { const r = document.createElement('div'); r.innerHTML = o; c.replaceWith(r.firstChild); } }, 1700);
+}
+// Réorganisation fluide des blocs (technique FLIP)
+function flip(fn) {
+  const q = () => [...document.querySelectorAll('#phone .blk')], a = q().map(e => e.getBoundingClientRect()); fn(); if (RM) return;
+  q().forEach((e, i) => { const b = e.getBoundingClientRect(), o = a[i]; if (!o) return; e.animate([{ transform: `translate(${o.left - b.left}px,${o.top - b.top}px) scale(${o.width / b.width},${o.height / b.height})` }, { transform: 'none' }], { duration: 350, easing: EZ }); });
+}
+// Apparition en cascade : avatar, nom, actions, blocs (40 ms par élément)
+function stagger(root) { const k = root.querySelector('.kard'); if (!k) return; let i = 0; k.querySelectorAll('.av,.nm,.ti,.ct,.bdg,.bio,.act.pri,.acts>.act,.blk').forEach(e => e.style.setProperty('--i', i++)); k.classList.add('enter'); }
+// Châssis smartphone : Dynamic Island, barre de statut, barre d'accueil
+const CHROME = `<div class="isl"><i></i></div><div class="sbar"><span class="clk tn"></span><span class="flex items-center gap-1"><svg width="17" height="11" viewBox="0 0 17 11" fill="#fff"><rect y="7" width="3" height="4" rx="1"/><rect x="4.5" y="5" width="3" height="6" rx="1"/><rect x="9" y="2.5" width="3" height="8.5" rx="1"/><rect x="13.5" width="3" height="11" rx="1"/></svg><svg width="26" height="12" viewBox="0 0 26 12" fill="none"><rect x=".5" y=".5" width="22" height="11" rx="3.5" stroke="#fff" opacity=".5"/><rect x="2" y="2" width="16" height="8" rx="2" fill="#fff"/><path d="M24 4v4c.8-.3 1.3-1 1.3-2S24.800 4.300 24 4z" fill="#fff" opacity=".5"/></svg></span></div><div class="hbar"></div>`;
+const clk = () => document.querySelectorAll('.clk').forEach(e => e.textContent = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }));
 const modal = (h, full) => { const m = $('#modal'); m.innerHTML = `<div class="mdl ${full ? 'full' : ''}">${full ? '<button class="ic x" data-act="close" aria-label="Fermer"><i data-lucide="x"></i></button>' : ''}${h}</div>`; m.classList.remove('hidden'); icons(); };
 const closeModal = () => $('#modal').classList.add('hidden');
-const show = v => { ['landing', 'studio', 'public'].forEach(i => $('#' + i).classList.toggle('hidden', i !== v)); scrollTo(0, 0); };
+const show = v => { ['landing', 'studio', 'public'].forEach(i => $('#' + i).classList.toggle('hidden', i !== v)); document.body.classList.toggle('pubv', v === 'public'); scrollTo(0, 0); };
 
 /* ---------- Rendu de la carte (studio, aperçu, vue publique) ---------- */
 function kard(c, pub) {
   const a = hex(c.accent), ini = c.name.trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || 'K';
-  const av = imgOk(c.avatar) ? `<img class="av" alt="" src="${esc(c.avatar)}">` : `<div class="av" style="background:linear-gradient(135deg,${a},#52525B);color:${onC(a)}">${esc(ini)}</div>`;
+  const av = imgOk(c.avatar) ? `<img class="av" alt="" src="${esc(c.avatar)}">` : `<div class="av" style="background:linear-gradient(135deg,var(--ac),#52525B);color:var(--on)">${esc(ini)}</div>`;
   const A = (h, i, l) => h ? `<a class="act" href="${esc(h)}" ${/^http/.test(h) ? 'target="_blank" rel="noopener"' : ''}><i data-lucide="${i}"></i><span>${l}</span></a>` : '';
   const wa = digits(c.wa || c.phone), site = url(c.site);
   const acts = A(wa && `https://wa.me/${wa}?text=${encodeURIComponent(c.waMsg)}`, 'message-circle', 'WhatsApp')
@@ -81,7 +100,7 @@ function kard(c, pub) {
     + A(site, 'globe', 'Site');
   const blk = b => {
     const [n, i] = KINDS[b.k], h = url(b.b), lk = h ? `href="${esc(h)}" target="_blank" rel="noopener"` : '';
-    if (b.k === 'pay') return `<button class="blk wide pay" data-act="copy" data-v="${esc(b.b)}"><i data-lucide="${i}"></i><span><b>${esc(b.a || 'Wave')}</b><small>${esc(b.b || 'Numéro à renseigner')}</small></span><i data-lucide="copy" class="ml"></i></button>`;
+    if (b.k === 'pay') return `<button class="blk wide pay" data-act="copy" data-v="${esc(b.b)}"><span class="pt"><b>${esc(b.a || 'Wave')}</b><i data-lucide="${i}"></i></span><span class="pc"></span><span class="pn mono tn">${esc(b.b || 'Numéro à renseigner')}</span><span class="pb"><small>Toucher pour copier</small><i data-lucide="copy" class="ml"></i></span></button>`;
     if (b.k === 'feat') return `<a class="blk wide" ${lk}><i data-lucide="${i}"></i><span><small>Projet phare</small><b>${esc(b.a || 'Titre du projet')}</b><small>${esc(b.c)}</small></span><i data-lucide="arrow-up-right" class="ml"></i></a>`;
     return `<a class="blk" ${lk}><i data-lucide="${i}"></i><span>${esc(b.a || n)}</span></a>`;
   };
@@ -214,13 +233,24 @@ ${F('Numéro WhatsApp (avec indicatif)', 'wa', { ph: '+221…' })}${F('Message d
 <canvas id="cv" class="cv mt-3 ${K.mirror ? 'mir' : ''}" style="width:100%"></canvas><button class="btn mt-3" data-act="dlv"><i data-lucide="download"></i>PNG</button>
 <div class="h3">Signature e-mail</div><div id="sg" class="sgb"></div><button class="btn dark mt-3" data-act="sig"><i data-lucide="copy"></i>Copier la signature HTML</button>`
 };
+let lastTab = null;
+function movePill() { const o = $('#tbs .on'), p = $('#pill'); if (o && o.offsetWidth) { p.style.left = o.offsetLeft + 'px'; p.style.width = o.offsetWidth + 'px'; } }
 function renderEd() {
-  $('#tabs').innerHTML = [['id', 'user', 'Identité & Contact'], ['bl', 'layout-grid', 'Liens & Blocs'], ['ds', 'palette', 'Design & Thème'], ['qr', 'qr-code', 'QR Code & Kit Pro']]
-    .map(([k, i, l]) => `<button class="tb ${tab === k ? 'on' : ''}" data-tab="${k}"><i data-lucide="${i}"></i>${l}</button>`).join('');
-  $('#pane').innerHTML = PANES[tab](); icons(); if (tab === 'qr') drawKit();
+  const tb = $('#tbs');
+  if (!tb.children.length) { tb.innerHTML = [['id', 'user', 'Identité & Contact'], ['bl', 'layout-grid', 'Liens & Blocs'], ['ds', 'palette', 'Design & Thème'], ['qr', 'qr-code', 'QR Code & Kit Pro']].map(([k, i, l]) => `<button class="tb" data-tab="${k}"><i data-lucide="${i}"></i>${l}</button>`).join(''); }
+  [...tb.children].forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  $('#pane').innerHTML = PANES[tab](); icons(); movePill(); if (tab === 'qr') drawKit();
+  if (lastTab && lastTab !== tab && !RM) $('#pane').animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: EZ });
+  lastTab = tab;
 }
+const HALO = { paper: 'rgba(161,161,170,.35)', obsidian: 'rgba(99,102,241,.35)', sand: 'rgba(245,158,11,.38)', glass: 'rgba(129,140,248,.5)', edit: 'rgba(214,167,122,.4)', brut: 'rgba(255,77,0,.3)' };
+const halo = t => document.documentElement.style.setProperty('--hc', HALO[t]);
+let lastInner = '';
 function renderPv() {
-  $('#phone').innerHTML = kard(C(), false);
+  const h = kard(C(), false), m = h.match(/^<div class="([^"]*)" style="([^"]*)">/), inner = h.slice(m[0].length), k = $('#phone .kard');
+  halo(C().theme);
+  // Même contenu : on ne change que thème et accent, les transitions CSS font le reste
+  if (k && inner === lastInner) { k.className = m[1]; k.setAttribute('style', m[2]); } else { $('#phone').innerHTML = h; lastInner = inner; }
   $('#dots').innerHTML = Object.entries(THEMES).map(([k, [n, , sw]]) => `<button class="dot ${C().theme === k ? 'on' : ''}" data-theme="${k}" title="${n}" aria-label="${n}" style="--d:${sw}"></button>`).join('');
   icons();
 }
@@ -229,10 +259,10 @@ const renderAll = () => { fillSel(); renderEd(); renderPv(); };
 const upd = () => { save(); renderPv(); fillSel(); if (tab === 'qr') qrUpd(); };
 function openStudio() { show('studio'); renderAll(); }
 function startNew() { if (S.saved && S.cards.length < 3) { S.cards.push(blank()); S.cur = S.cards.length - 1; save(); } openStudio(); }
-function renderLanding() { $('#lpv').innerHTML = kard(S.cards[S.cur] || demo(), false); $('#resume').classList.toggle('hidden', !S.saved); icons(); }
-async function copyLink() {
+function renderLanding() { const c = S.cards[S.cur] || demo(); $('#lpv').innerHTML = kard(c, false); halo(c.theme); $('#resume').classList.toggle('hidden', !S.saved); icons(); stagger($('#lpv')); }
+async function copyLink(t) {
   const u = shareURL(C(), true);
-  try { await navigator.clipboard.writeText(u); toast('Lien Kart copié'); }
+  try { await navigator.clipboard.writeText(u); toast('Lien Kart copié'); tick(t); }
   catch (e) { modal(`<h3 class="font-semibold text-lg">Votre lien Kart</h3><input class="fld mt-3" readonly value="${esc(u)}" onfocus="this.select()"><div class="flex justify-end mt-4"><button class="btn dark" data-act="close">Fermer</button></div>`); }
 }
 
@@ -240,7 +270,7 @@ async function copyLink() {
 const blobOf = cv => new Promise(r => cv.toBlob(r, 'image/png'));
 const ACT = {
   vcf: () => { const c = cur(), p = c.name.trim().split(/\s+/); dl(new Blob([vcard(c)], { type: 'text/vcard;charset=utf-8' }), `Kart_${slug(p[0] || 'Contact')}${p.length > 1 ? '_' + slug(p[p.length - 1]) : ''}.vcf`); toast('Contact téléchargé'); },
-  copy: t => navigator.clipboard.writeText(t.dataset.v).then(() => toast('Numéro copié'), () => toast('Copie impossible')),
+  copy: t => navigator.clipboard.writeText(t.dataset.v).then(() => { toast('Numéro copié'); tick(t, '.ml'); }, () => toast('Copie impossible')),
   link: copyLink, close: closeModal, start: startNew, resume: openStudio,
   full: () => modal(kard(C(), true), true),
   home: () => { renderLanding(); show('landing'); },
@@ -252,7 +282,7 @@ const ACT = {
   dlsvg: () => dl(new Blob([qrSvg(C())], { type: 'image/svg+xml' }), 'Kart_QR.svg'),
   dll: async () => dl(await blobOf($('#cl')), 'Kart_Lockscreen.png'),
   dlv: async () => dl(await blobOf($('#cv')), 'Kart_Visio.png'),
-  sig: () => navigator.clipboard.writeText(sig(C())).then(() => toast('Signature HTML copiée'), () => toast('Copie impossible'))
+  sig: t => navigator.clipboard.writeText(sig(C())).then(() => { toast('Signature HTML copiée'); tick(t); }, () => toast('Copie impossible'))
 };
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-act],[data-tab],[data-theme],[data-add],[data-del],[data-lay],[data-go]'); if (!t) return;
@@ -261,7 +291,7 @@ document.addEventListener('click', e => {
   else if (d.go) $('#studio').dataset.pane = d.go;
   else if (d.tab) { tab = d.tab; renderEd(); }
   else if (d.theme) { c.theme = d.theme; c.accent = THEMES[d.theme][1]; upd(); renderEd(); }
-  else if (d.lay) { c.layout = d.lay; upd(); renderEd(); }
+  else if (d.lay) { flip(() => { c.layout = d.lay; upd(); }); renderEd(); }
   else if (d.add) { if (c.blocks.length >= 24) return toast('24 blocs maximum'); c.blocks.push({ k: d.add, a: KINDS[d.add][0].split(' ')[0] === 'Paiement' ? 'Wave' : '', b: '', c: '' }); upd(); renderEd(); }
   else if (d.del !== undefined) { c.blocks.splice(+d.del, 1); upd(); renderEd(); }
 });
@@ -284,7 +314,7 @@ function route() {
   if (h.startsWith('#k=')) {
     try {
       const o = JSON.parse(LZString.decompressFromEncodedURIComponent(h.slice(3)));
-      if (o && typeof o === 'object') { PUB = norm(o); $('#public').innerHTML = kard(PUB, true); icons(); show('public'); document.title = (PUB.name || 'Kart') + ' — Kart'; return; }
+      if (o && typeof o === 'object') { PUB = norm(o); $('#public').innerHTML = kard(PUB, true); icons(); stagger($('#public')); show('public'); document.title = (PUB.name || 'Kart') + ' — Kart'; return; }
     } catch (e) { }
   }
   document.title = 'Kart — Carte de visite digitale'; renderLanding(); show('landing');
@@ -292,4 +322,16 @@ function route() {
 addEventListener('hashchange', route);
 load();
 document.querySelectorAll('[data-logo]').forEach(e => e.innerHTML = LOGO(+e.dataset.logo));
+document.querySelectorAll('.phone').forEach(p => p.insertAdjacentHTML('afterbegin', CHROME));
+clk(); setInterval(clk, 20000);
+// Halos lumineux derrière le hero et les aperçus (teinte liée au thème actif)
+$('#landing').insertAdjacentHTML('afterbegin', '<div class="halo big"></div>');
+const lw = $('#lpv').closest('.phone').parentElement; lw.style.position = 'relative'; lw.insertAdjacentHTML('afterbegin', '<div class="halo"></div>');
+$('#pv').insertAdjacentHTML('afterbegin', '<div class="halo"></div>');
+// Inclinaison 3D et reflet spéculaire qui suit le curseur (desktop)
+if (!RM && matchMedia('(hover:hover)').matches) document.querySelectorAll('.phone').forEach(p => {
+  p.addEventListener('pointermove', e => { const r = p.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height; p.style.setProperty('--ry', (x - .5) * 10 + 'deg'); p.style.setProperty('--rx', (.5 - y) * 8 + 'deg'); p.style.setProperty('--mx', x * 100 + '%'); p.style.setProperty('--my', y * 100 + '%'); p.classList.add('tilt'); });
+  p.addEventListener('pointerleave', () => { p.style.setProperty('--rx', '0deg'); p.style.setProperty('--ry', '0deg'); p.classList.remove('tilt'); });
+});
+addEventListener('resize', movePill); document.fonts.ready.then(movePill);
 route();

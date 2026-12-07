@@ -84,3 +84,86 @@ svg.lucide{width:18px;height:18px;flex:none}
 .bento .blk{flex-direction:column;align-items:flex-start;justify-content:space-between;aspect-ratio:1.25}
 .bento .blk.wide{grid-column:1/-1;flex-direction:row;align-items:center;aspect-ratio:auto}
 .sig{display:block;text-align:center;margin-top:28px;font-size:12px;color:var(--mu);text-decoration:none}
+
+/* =========================================================
+   Direction artistique v2 : matière, profondeur, mouvement
+   ========================================================= */
+@property --hc{syntax:'<color>';inherits:true;initial-value:rgba(161,161,170,.35)}
+:root{--ez:cubic-bezier(.22,1,.36,1);--hc:rgba(161,161,170,.35);transition:--hc .6s var(--ez)}
+
+/* Typographie */
+body,.fld,.btn,select,textarea,input{font-family:'Plus Jakarta Sans',Inter,system-ui,sans-serif}
+.kard,.act,.blk{font-family:'Plus Jakarta Sans',Inter,sans-serif}
+.kard:not(.th-edit){--hf:'Plus Jakarta Sans',Inter,sans-serif}
+h1,h2,h3,.h3,.nm{letter-spacing:-.025em}
+.kard,.fld,.sgb,.tn{font-variant-numeric:tabular-nums}
+.mono,.bdg{font-family:'JetBrains Mono',ui-monospace,monospace}
+.bdg{font-size:11px}
+
+/* Grain photographique et halos */
+.grain{position:fixed;inset:0;z-index:5;pointer-events:none;opacity:.025;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>")}
+body.pubv .grain{display:none}
+.halo{position:absolute;left:50%;top:50%;width:520px;height:520px;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(closest-side,var(--hc),transparent);filter:blur(30px);pointer-events:none;z-index:0}
+.halo.big{width:1100px;height:720px;top:260px;opacity:.7}
+#landing{position:relative;overflow:hidden}
+#landing>:not(.halo){position:relative;z-index:1}
+#pv{position:relative}
+#pv>*{position:relative;z-index:1}
+#pv>.halo{position:absolute;z-index:0;top:380px}
+
+/* Châssis smartphone titane */
+.phone{position:relative;border:8px solid #050506;border-radius:54px;background:#050506;box-shadow:0 0 0 1px #9a9aa0,0 0 0 3px #3a3a3f,0 0 0 4px #77777c,0 50px 90px -40px rgba(0,0,0,.55),inset 0 0 0 1px rgba(255,255,255,.18);transform:perspective(1000px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .5s var(--ez)}
+.phone::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:6;opacity:0;background:radial-gradient(240px circle at var(--mx,50%) var(--my,30%),rgba(255,255,255,.22),transparent 60%);transition:opacity .4s var(--ez)}
+.phone.tilt::after{opacity:1}
+.phone .scr{border-radius:46px}
+.phone .kard{padding-top:58px}
+.isl{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:92px;height:26px;border-radius:20px;background:#000;z-index:5}
+.isl i{position:absolute;right:10px;top:9px;width:8px;height:8px;border-radius:50%;background:#1c2a3a;box-shadow:inset 0 0 2px #3b6ea5}
+.sbar{position:absolute;top:15px;left:0;right:0;padding:0 26px;display:flex;justify-content:space-between;align-items:center;font:600 12px 'Plus Jakarta Sans',sans-serif;color:#fff;mix-blend-mode:difference;z-index:4;pointer-events:none}
+.hbar{position:absolute;bottom:7px;left:50%;transform:translateX(-50%);width:100px;height:4px;border-radius:4px;background:#fff;mix-blend-mode:difference;z-index:4;pointer-events:none}
+
+/* Onglets : pilule coulissante */
+#tabs{position:sticky}
+#pill{position:absolute;top:6px;height:34px;width:0;border-radius:999px;background:#F4F4F5;transition:left .45s var(--ez),width .45s var(--ez);z-index:0}
+.tb{position:relative;z-index:1;flex:none;border-bottom:0!important}
+.tb.on{color:#09090B}
+
+/* Transitions de thème et retour tactile */
+.kard,.kard *{transition:background-color .3s var(--ez),border-color .3s var(--ez),color .3s var(--ez),box-shadow .3s var(--ez)}
+.btn,.act,.blk,.chip,.ic,.tb,.mtab{transition:transform .35s var(--ez),background-color .3s var(--ez),border-color .3s var(--ez),color .3s var(--ez),box-shadow .3s var(--ez)}
+.btn:active,.act:active,.blk:active,.chip:active,.ic:active,.mtab:active{transform:scale(.97)}
+.act.pri{position:relative;overflow:hidden}
+.act.pri::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.35) 50%,transparent 60%);transform:translateX(-120%);pointer-events:none}
+.act.pri:hover::after{transform:translateX(120%);transition:transform .9s var(--ez)}
+
+/* Apparition en cascade */
+@keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.kard.enter :is(.av,.nm,.ti,.ct,.bdg,.bio,.act.pri,.acts>.act,.blk){animation:rise .6s var(--ez) backwards;animation-delay:calc(var(--i,0)*40ms)}
+
+/* Thèmes sombres : tranche de verre poli */
+.th-obsidian .blk,.th-obsidian .act,.th-glass .blk,.th-glass .act{box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
+
+/* Bloc paiement : carte bancaire premium */
+.blk.pay,.bento .blk.pay{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:stretch;justify-content:space-between;gap:14px;min-height:150px;padding:18px;aspect-ratio:auto;background:linear-gradient(135deg,var(--ac),color-mix(in srgb,var(--ac) 50%,#000));color:var(--on);border-color:transparent;box-shadow:0 14px 30px -14px var(--ac),inset 0 1px 0 rgba(255,255,255,.25)}
+.pay::before{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(135deg,rgba(255,255,255,.08) 0 1px,transparent 1px 16px),radial-gradient(circle at 100% 0,rgba(255,255,255,.22),transparent 55%)}
+.pay>*{position:relative}
+.pt,.pb{display:flex;justify-content:space-between;align-items:center}
+.pt{font-size:15px}
+.pc{width:36px;height:26px;border-radius:6px;background:linear-gradient(135deg,#fde68a,#c99a2e);box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
+.pn{font-size:17px;letter-spacing:.06em}
+.pay small{color:inherit;opacity:.75}
+.pay .ml{color:inherit;margin-left:0}
+
+/* Coche animée et toast avec barre de progression */
+.tick path{stroke-dasharray:24;stroke-dashoffset:24;animation:draw .5s var(--ez) forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+#toast{overflow:hidden;padding-bottom:13px;transition:opacity .4s var(--ez),transform .5s var(--ez)}
+#toast::after{content:"";position:absolute;left:0;bottom:0;width:100%;height:2px;background:rgba(255,255,255,.5);transform-origin:left;transform:scaleX(0)}
+#toast.on::after{animation:bar 2.3s linear forwards}
+@keyframes bar{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+
+/* Mouvement réduit */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+  .phone{transform:none!important}
+}

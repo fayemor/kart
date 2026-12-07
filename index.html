@@ -81,36 +81,38 @@
 
 <!-- Mode 1b : Studio -->
 <div id="studio" class="hidden h-[100dvh] flex-col" data-pane="edit">
-  <header class="flex items-center gap-2 px-4 h-14 shrink-0 border-b border-zinc-200 bg-white">
+  <header class="st-head">
     <button class="ic" data-act="home" aria-label="Accueil"><span data-logo="26"></span></button>
-    <select id="sel" class="fld !w-auto max-w-[160px]" aria-label="Choisir une carte"></select>
+    <span class="st-sep"></span>
+    <select id="sel" class="fld" aria-label="Choisir une carte"></select>
     <button class="ic" data-act="newcard" aria-label="Nouvelle carte"><i data-lucide="plus"></i></button>
     <button class="ic" data-act="delcard" aria-label="Supprimer la carte"><i data-lucide="trash-2"></i></button>
-    <span class="ml-auto hidden md:block text-xs text-zinc-400">Enregistré sur cet appareil</span>
+    <span class="st-saved mono"><b></b>Enregistré sur cet appareil</span>
   </header>
   <div class="flex-1 min-h-0 md:grid md:grid-cols-[minmax(380px,520px)_1fr]">
-    <section id="ed" class="h-full overflow-y-auto bg-white md:border-r border-zinc-200 pb-24 md:pb-6">
-      <nav id="tabs" class="overflow-x-auto border-b border-zinc-200 sticky top-0 bg-white z-10"><span id="pill"></span><div id="tbs" class="flex"></div></nav>
-      <div id="pane" class="p-4"></div>
+    <section id="ed" class="st-ed h-full overflow-y-auto pb-24 md:pb-6">
+      <nav id="tabs" class="overflow-x-auto sticky top-0 z-10"><span id="pill"></span><div id="tbs" class="flex"></div></nav>
+      <div id="pane"></div>
     </section>
     <section id="pv" class="pvbg h-full overflow-y-auto flex flex-col items-center gap-4 py-6 pb-28 md:pb-6">
+      <p class="pv-live mono"><b></b>Aperçu en direct</p>
       <div id="dots" class="flex gap-3"></div>
       <div class="phone"><div class="scr" id="phone"></div></div>
       <div class="flex flex-wrap justify-center gap-2 px-4">
         <button class="btn dark" data-act="link"><i data-lucide="link"></i>Copier mon lien Kart</button>
         <button class="btn" data-act="full"><i data-lucide="maximize-2"></i>Aperçu plein écran</button>
       </div>
-      <div class="w-full max-w-[340px] px-4">
-        <label class="lbl" for="lnk" style="margin:0 0 5px">Lien à partager</label>
+      <div class="sharebox">
+        <label class="mono" for="lnk"><i data-lucide="link-2"></i>Lien à partager</label>
         <input id="lnk" class="fld mono" readonly onfocus="this.select()" style="font-size:12px">
-        <div class="flex items-center justify-between gap-2 mt-2">
-          <span id="lninfo" class="hint" style="margin:0"></span>
+        <div class="flex items-center justify-between gap-2">
+          <span id="lninfo" class="mono"></span>
           <button id="shbtn" class="btn" data-act="short"><i data-lucide="scissors"></i>Raccourcir le lien</button>
         </div>
       </div>
     </section>
   </div>
-  <nav class="md:hidden fixed bottom-0 inset-x-0 z-20 grid grid-cols-2 bg-white border-t border-zinc-200" style="padding-bottom:env(safe-area-inset-bottom)">
+  <nav class="st-mnav md:hidden fixed bottom-0 inset-x-0 z-20 grid grid-cols-2" style="padding-bottom:env(safe-area-inset-bottom)">
     <button class="mtab" data-go="edit"><i data-lucide="pencil"></i>Éditeur</button>
     <button class="mtab" data-go="view"><i data-lucide="eye"></i>Aperçu</button>
   </nav>

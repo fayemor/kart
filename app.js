@@ -284,28 +284,31 @@ const brow = (b, i) => `<div class="brow"><div class="flex items-center gap-2"><
 <input class="fld" data-b="${i}" data-k="b" value="${esc(b.b)}" placeholder="${b.k === 'pay' ? 'Numéro marchand ou téléphone' : 'https://'}">
 ${b.k === 'feat' ? `<input class="fld" data-b="${i}" data-k="c" value="${esc(b.c)}" placeholder="Sous-titre">` : ''}</div>`;
 const opts = (arr, v) => arr.map(([k, l]) => `<option value="${k}" ${v === k ? 'selected' : ''}>${l}</option>`).join('');
+const TITLES = { id: ['01', 'Identité et contact', 'Ce que vos contacts voient en premier.'], bl: ['02', 'Liens et blocs', 'Réseaux, projet phare et paiement.'], ds: ['03', 'Design et thème', 'Le style de votre carte.'], qr: ['04', 'QR Code et kit pro', 'Des exports prêts à partager.'] };
+const head = t => `<div class="pn-head"><p class="mono">${TITLES[t][0]} / ${TITLES[t][1]}</p><h2>${TITLES[t][2]}</h2></div>`;
+const grp = (t, b) => `<section class="grp"><div class="h3">${t}</div>${b}</section>`;
 const PANES = {
   id: () => { const c = C(); return `<datalist id="cities">${CITIES.map(v => `<option value="${v}">`).join('')}</datalist>
-${F('Nom de la carte (usage interne)', 'label')}
-<label class="lbl">Photo de la carte publique (URL)</label><input class="fld" data-f="avatar" placeholder="URL d'une image publique (LinkedIn, GitHub, Gravatar)" value="${esc(c.avatar)}">
+${grp('Carte', F('Nom de la carte (usage interne)', 'label'))}
+${grp('Photo', `<label class="lbl">URL d'une image publique (incluse dans le lien)</label><input class="fld" data-f="avatar" placeholder="LinkedIn, GitHub, Gravatar" value="${esc(c.avatar)}">
 <label class="lbl">Photo locale (cet appareil uniquement)</label><div class="flex gap-2"><label class="btn cursor-pointer shrink-0"><i data-lucide="upload"></i>Importer<input id="file" type="file" accept="image/*" hidden></label>${c.photo ? '<button class="btn" data-act="rmphoto"><i data-lucide="trash-2"></i>Retirer</button>' : ''}</div>
-<p class="hint">Seule l'URL d'image est incluse dans le lien partagé, ce qui le garde court. Une photo importée reste sur cet appareil : elle sert à l'aperçu et n'apparaît pas sur la carte publique. Sans URL, vos initiales sont affichées aux visiteurs.</p>
-${F('Nom complet', 'name')}<div class="grid grid-cols-2 gap-3"><div>${F('Titre / Poste', 'title')}</div><div>${F('Entreprise', 'company')}</div></div>
+<p class="hint">Seule l'URL d'image est incluse dans le lien partagé, ce qui le garde court. Une photo importée reste sur cet appareil : elle sert à l'aperçu et n'apparaît pas sur la carte publique. Sans URL, vos initiales sont affichées aux visiteurs.</p>`)}
+${grp('Identité', `${F('Nom complet', 'name')}<div class="grid grid-cols-2 gap-3"><div>${F('Titre / Poste', 'title')}</div><div>${F('Entreprise', 'company')}</div></div>
 ${F('Ville', 'city', { l: 'cities' })}${F('Courte bio', 'bio', { ta: 1, m: 240 })}
-<label class="lbl">Disponibilité</label><select class="fld" data-f="avail">${opts(AVAIL.map(v => [v, v || 'Aucun badge']), c.avail)}</select>
-<div class="h3">Contact</div>${F('Téléphone', 'phone', { t: 'tel' })}${F('E-mail', 'email', { t: 'email' })}${F('Site web', 'site')}
-${F('Numéro WhatsApp (avec indicatif)', 'wa', { ph: '+221…' })}${F('Message d\'accroche WhatsApp', 'waMsg', { ta: 1 })}${F('Lieu pour Google Maps', 'maps', { ph: 'Par défaut : entreprise et ville' })}`; },
-  bl: () => `<div>${[['list', 'list', 'Liste épurée'], ['bento', 'layout-grid', 'Grille Bento']].map(([k, i, l]) => `<button class="chip ${C().layout === k ? 'sel' : ''}" data-lay="${k}"><i data-lucide="${i}"></i>${l}</button>`).join('')}</div>
-<div class="h3">Blocs</div>${C().blocks.map(brow).join('') || '<p class="hint">Aucun bloc pour le moment.</p>'}
-<div class="h3">Ajouter un bloc</div>${Object.entries(KINDS).map(([k, [n, i]]) => `<button class="chip" data-add="${k}"><i data-lucide="${i}"></i>${n}</button>`).join('')}`,
-  ds: () => `<div class="h3" style="margin-top:0">Thème</div><div class="grid grid-cols-2 gap-2">${Object.entries(THEMES).map(([k, [n, , sw]]) => `<button class="chip ${C().theme === k ? 'sel' : ''}" style="margin:0" data-theme="${k}"><span class="dot" style="--d:${sw}"></span>${n}</button>`).join('')}</div>
-<label class="lbl">Couleur d'accent</label><input type="color" class="clr" data-f="accent" value="${hex(C().accent)}">`,
-  qr: () => `<div class="h3" style="margin-top:0">QR Code</div><div class="flex gap-4 items-center"><canvas id="cq" class="cv" style="width:130px"></canvas><div class="grid gap-2"><button class="btn" data-act="dlqr"><i data-lucide="download"></i>PNG</button><button class="btn" data-act="dlsvg"><i data-lucide="download"></i>SVG</button></div></div>
-<div class="h3">Fond d'écran smartphone (1080 × 1920)</div><select class="fld" data-q="lock">${opts([['carbon', 'Carbone mat'], ['sand', 'Sable & Or'], ['night', 'Dégradé nuit']], K.lock)}</select>
-<div class="flex gap-4 items-end mt-3"><canvas id="cl" class="cv" style="width:150px"></canvas><button class="btn" data-act="dll"><i data-lucide="download"></i>PNG</button></div>
-<div class="h3">Arrière-plan visio (1920 × 1080)</div><div class="grid grid-cols-2 gap-3 items-center"><select class="fld" data-q="vis">${opts([['dark', 'Carbone profond'], ['warm', 'Teinte chaude']], K.vis)}</select><label class="text-sm flex gap-2 items-center"><input type="checkbox" data-q="mirror" ${K.mirror ? 'checked' : ''}>Mode Miroir (aperçu caméra)</label></div>
-<canvas id="cv" class="cv mt-3 ${K.mirror ? 'mir' : ''}" style="width:100%"></canvas><button class="btn mt-3" data-act="dlv"><i data-lucide="download"></i>PNG</button>
-<div class="h3">Signature e-mail</div><div id="sg" class="sgb"></div><button class="btn dark mt-3" data-act="sig"><i data-lucide="copy"></i>Copier la signature HTML</button>`
+<label class="lbl">Disponibilité</label><select class="fld" data-f="avail">${opts(AVAIL.map(v => [v, v || 'Aucun badge']), c.avail)}</select>`)}
+${grp('Contact', `${F('Téléphone', 'phone', { t: 'tel' })}${F('E-mail', 'email', { t: 'email' })}${F('Site web', 'site')}
+${F('Numéro WhatsApp (avec indicatif)', 'wa', { ph: '+221…' })}${F('Message d\'accroche WhatsApp', 'waMsg', { ta: 1 })}${F('Lieu pour Google Maps', 'maps', { ph: 'Par défaut : entreprise et ville' })}`)}`; },
+  bl: () => `${grp('Disposition', `<div>${[['list', 'list', 'Liste épurée'], ['bento', 'layout-grid', 'Grille Bento']].map(([k, i, l]) => `<button class="chip ${C().layout === k ? 'sel' : ''}" data-lay="${k}"><i data-lucide="${i}"></i>${l}</button>`).join('')}</div>`)}
+${grp('Blocs', C().blocks.map(brow).join('') || '<p class="hint" style="margin:0">Aucun bloc pour le moment.</p>')}
+${grp('Ajouter un bloc', `<div>${Object.entries(KINDS).map(([k, [n, i]]) => `<button class="chip" data-add="${k}"><i data-lucide="${i}"></i>${n}</button>`).join('')}</div>`)}`,
+  ds: () => `${grp('Thème', `<div class="grid grid-cols-2 gap-2">${Object.entries(THEMES).map(([k, [n, ac, sw]]) => `<button class="thm ${C().theme === k ? 'sel' : ''}" data-theme="${k}"><span class="sw" style="--d:${sw};--a:${ac}"></span><span>${n}</span></button>`).join('')}</div>`)}
+${grp('Couleur d\'accent', `<div class="flex items-center gap-3"><input type="color" class="clr" data-f="accent" value="${hex(C().accent)}"><p class="hint" style="margin:0">Boutons, icônes, carte de paiement et QR Code.</p></div>`)}`,
+  qr: () => `${grp('QR Code', `<div class="flex gap-4 items-center"><canvas id="cq" class="cv" style="width:130px"></canvas><div class="grid gap-2"><button class="btn" data-act="dlqr"><i data-lucide="download"></i>PNG</button><button class="btn" data-act="dlsvg"><i data-lucide="download"></i>SVG</button></div></div>`)}
+${grp('Fond d\'écran smartphone (1080 × 1920)', `<select class="fld" data-q="lock">${opts([['carbon', 'Carbone mat'], ['sand', 'Sable & Or'], ['night', 'Dégradé nuit']], K.lock)}</select>
+<div class="flex gap-4 items-end mt-3"><canvas id="cl" class="cv" style="width:150px"></canvas><button class="btn" data-act="dll"><i data-lucide="download"></i>PNG</button></div>`)}
+${grp('Arrière-plan visio (1920 × 1080)', `<div class="grid grid-cols-2 gap-3 items-center"><select class="fld" data-q="vis">${opts([['dark', 'Carbone profond'], ['warm', 'Teinte chaude']], K.vis)}</select><label class="text-sm flex gap-2 items-center"><input type="checkbox" data-q="mirror" ${K.mirror ? 'checked' : ''}>Mode Miroir (aperçu caméra)</label></div>
+<canvas id="cv" class="cv mt-3 ${K.mirror ? 'mir' : ''}" style="width:100%"></canvas><button class="btn mt-3" data-act="dlv"><i data-lucide="download"></i>PNG</button>`)}
+${grp('Signature e-mail', `<div id="sg" class="sgb"></div><button class="btn dark mt-3" data-act="sig"><i data-lucide="copy"></i>Copier la signature HTML</button>`)}`
 };
 let lastTab = null;
 function movePill() { const o = $('#tbs .on'), p = $('#pill'); if (o && o.offsetWidth) { p.style.left = o.offsetLeft + 'px'; p.style.width = o.offsetWidth + 'px'; } }
@@ -313,7 +316,7 @@ function renderEd() {
   const tb = $('#tbs');
   if (!tb.children.length) { tb.innerHTML = [['id', 'user', 'Identité & Contact'], ['bl', 'layout-grid', 'Liens & Blocs'], ['ds', 'palette', 'Design & Thème'], ['qr', 'qr-code', 'QR Code & Kit Pro']].map(([k, i, l]) => `<button class="tb" data-tab="${k}"><i data-lucide="${i}"></i>${l}</button>`).join(''); }
   [...tb.children].forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
-  $('#pane').innerHTML = PANES[tab](); icons(); movePill(); if (tab === 'qr') { drawKit(); shorten().then(s => { if (s) qrUpd(); }); }   // QR Code construit sur le lien court
+  $('#pane').innerHTML = head(tab) + PANES[tab](); icons(); movePill(); if (tab === 'qr') { drawKit(); shorten().then(s => { if (s) qrUpd(); }); }   // QR Code construit sur le lien court
   if (lastTab && lastTab !== tab && !RM) $('#pane').animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: EZ });
   lastTab = tab;
 }

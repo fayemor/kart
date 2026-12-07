@@ -60,7 +60,7 @@ function load() {
   S.cards = [demo()];
 }
 const save = () => { S.saved = true; try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) { } };
-const shareURL = (c = C()) => { const { label, ...p } = c; return location.href.split('#')[0] + '#k=' + LZString.compressToEncodedURIComponent(JSON.stringify(p)); };
+const shareURL = (c = C(), full = false) => { const { label, ...p } = c; if (!full && p.avatar.startsWith('data:')) p.avatar = ''; return location.href.split('#')[0] + '#k=' + LZString.compressToEncodedURIComponent(JSON.stringify(p)); };
 
 /* ---------- Interface : toast, modale ---------- */
 let tt; const toast = m => { const e = $('#toast'); e.textContent = m; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 2300); };
@@ -231,7 +231,7 @@ function openStudio() { show('studio'); renderAll(); }
 function startNew() { if (S.saved && S.cards.length < 3) { S.cards.push(blank()); S.cur = S.cards.length - 1; save(); } openStudio(); }
 function renderLanding() { $('#lpv').innerHTML = kard(S.cards[S.cur] || demo(), false); $('#resume').classList.toggle('hidden', !S.saved); icons(); }
 async function copyLink() {
-  const u = shareURL();
+  const u = shareURL(C(), true);
   try { await navigator.clipboard.writeText(u); toast('Lien Kart copié'); }
   catch (e) { modal(`<h3 class="font-semibold text-lg">Votre lien Kart</h3><input class="fld mt-3" readonly value="${esc(u)}" onfocus="this.select()"><div class="flex justify-end mt-4"><button class="btn dark" data-act="close">Fermer</button></div>`); }
 }
